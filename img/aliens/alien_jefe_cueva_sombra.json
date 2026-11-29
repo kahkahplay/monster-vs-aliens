@@ -1,0 +1,43 @@
+{
+ "frames": {
+  "alien_jefe_cueva_sombra_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "alien_jefe_cueva_sombra.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 256,
+   "h": 256
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pies centrados abajo (pivot 0.5, 1.0)"
+ }
+}

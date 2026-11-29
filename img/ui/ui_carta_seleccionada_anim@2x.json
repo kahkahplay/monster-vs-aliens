@@ -1,0 +1,218 @@
+{
+ "frames": {
+  "ui_carta_seleccionada_anim_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_01": {
+   "frame": {
+    "x": 354,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_02": {
+   "frame": {
+    "x": 708,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_03": {
+   "frame": {
+    "x": 1062,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_04": {
+   "frame": {
+    "x": 1416,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_05": {
+   "frame": {
+    "x": 1770,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_06": {
+   "frame": {
+    "x": 2124,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "ui_carta_seleccionada_anim_07": {
+   "frame": {
+    "x": 2478,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 352
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 352
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.5
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "ui_carta_seleccionada_anim@2x.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 2830,
+   "h": 352
+  },
+  "scale": "2",
+  "fps": 12,
+  "loop": true,
+  "ancla": "centro (pivot 0.5, 0.5)"
+ }
+}

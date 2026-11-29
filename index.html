@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https:; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https: capacitor: http://localhost data: blob:">
+  <title>Monster vs Aliens</title>
+  <meta name="theme-color" content="#2A1240">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Monster vs Aliens">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="application-name" content="Monster vs Aliens">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/pwa/apple-touch-icon-180.png">
+  <link rel="icon" type="image/png" href="img/identidad/icono_app_192.png">
+  <link rel="stylesheet" href="css/paleta.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Monster vs Aliens 0.5.1 · kk digital studio · arte e interfaz de Camachin -->
+  <div id="aviso-actualizacion" class="aviso-actualizacion" hidden></div>
+  <main id="pantalla"></main>
+  <div id="juego" hidden></div>
+  <div id="dialogo-capa" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="girar" class="girar"><div>Gira el móvil: Monster vs Aliens se juega en horizontal.</div></div>
+  <script src="js/version.js"></script>
+  <script src="js/kk/kk-pwa.js" data-nombre="Monster vs Aliens"></script>
+  <script src="js/kk/kk-nativo.js"></script>
+  <script src="js/kk/kk-db.js"></script>
+  <script src="js/kk/kk-actualizador.js"></script>
+  <script src="js/kk/kk-partida-archivo.js"></script>
+  <script src="js/kk/kk-azar.js"></script>
+  <script src="js/kk/kk-temporada.js"></script>
+  <script src="js/kk/kk-diario.js"></script>
+  <script src="js/kk/kk-logros.js"></script>
+  <script src="js/kk/kk-misiones.js"></script>
+  <script src="js/kk/kk-pase.js"></script>
+  <script src="js/kk/kk-codigos.js"></script>
+  <script src="js/kk/kk-audio-fondo.js"></script>
+  <script src="js/lib/phaser.min.js"></script>
+  <script src="js/arte-datos.js"></script>
+  <script src="js/ui-datos.js"></script>
+  <script src="js/mapas-extra.js"></script>
+  <script src="js/mapas-05.js"></script>
+  <script src="js/config-juego.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/logica/batalla.js"></script>
+  <script src="js/logica/progreso.js"></script>
+  <script src="js/logica/desplazamiento.js"></script>
+  <script src="js/ui-lienzo.js"></script>
+  <script src="js/sonido.js"></script>
+  <script src="js/escena.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

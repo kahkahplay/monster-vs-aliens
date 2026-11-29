@@ -1,0 +1,169 @@
+{
+ "frames": {
+  "monster_roquete_3_muerte_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "monster_roquete_3_muerte_01": {
+   "frame": {
+    "x": 162,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "monster_roquete_3_muerte_02": {
+   "frame": {
+    "x": 324,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "monster_roquete_3_muerte_03": {
+   "frame": {
+    "x": 486,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "monster_roquete_3_muerte_04": {
+   "frame": {
+    "x": 648,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "monster_roquete_3_muerte_05": {
+   "frame": {
+    "x": 810,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 288
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 288
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "monster_roquete_3_muerte.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 970,
+   "h": 288
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pivot (0.5, 1.0)",
+  "fotograma_evento": 5
+ }
+}

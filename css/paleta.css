@@ -1,0 +1,38 @@
+:root {
+  /* Monster vs Aliens · tokens de color v1.0 */
+  --mva-fuente-titulos: 'Titan One', sans-serif;
+  --mva-fuente-texto: 'Fredoka', sans-serif;
+  /* Marca */
+  --mva-marca-morado-alien: #5B2A86;
+  --mva-marca-morado-noche: #2A1240;
+  --mva-marca-morado-profundo: #1A0A2A;
+  --mva-marca-lavanda-alien: #9B6FD0;
+  --mva-marca-naranja-lava: #FF7A1A;
+  --mva-marca-rojo-brasa: #D2361A;
+  --mva-marca-amarillo-energia: #FFD23F;
+  --mva-marca-verde-alien: #7CFF4F;
+  --mva-marca-verde-rayo: #2FA84F;
+  /* Tipos (mismos que Civili'k RPG) */
+  --mva-tipos-fuego: #E7642C;
+  --mva-tipos-tierra: #B07A3E;
+  --mva-tipos-agua: #3D8FD1;
+  --mva-tipos-planta: #4FA34A;
+  --mva-tipos-electrico: #EDC230;
+  /* Sobres */
+  --mva-sobres-bronce: #B0703A;
+  --mva-sobres-plata: #BFC6CF;
+  --mva-sobres-oro: #F2B632;
+  --mva-sobres-legendario: #A34DE8;
+  /* Interfaz */
+  --mva-interfaz-fondo-panel: #1E1030;
+  --mva-interfaz-panel-claro: #3A2160;
+  --mva-interfaz-borde-dorado: #C9A13B;
+  --mva-interfaz-plata-metal: #C7CCD6;
+  --mva-interfaz-texto-claro: #FFF6E5;
+  --mva-interfaz-texto-oscuro: #2A1240;
+  --mva-interfaz-exito: #47C76A;
+  --mva-interfaz-peligro: #E5384A;
+  --mva-interfaz-desactivado: #7A7385;
+  --mva-interfaz-cesped-claro: #8CC63F;
+  --mva-interfaz-cesped-oscuro: #6DA832;
+}
