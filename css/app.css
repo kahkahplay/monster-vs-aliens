@@ -109,7 +109,7 @@ h1, h2, .btn.grande, .nivel b, .barra h1, .dialogo h2, .sobre b { font-family: v
 .lienzo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
 .l-fondo { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .l-fondo.desenfocado { filter: blur(6px) brightness(0.85); transform: scale(1.04); }
-.lienzo > *, .lienzo .pase-col > *, .lienzo .carta-sale > * { position: absolute; }
+.lienzo > *, .lienzo .pase-col > *, .lienzo .carta-sale > *, .lienzo .torre-lista > div > * { position: absolute; }
 .lienzo img { object-fit: contain; pointer-events: none; }
 .lienzo img.l-boton, .lienzo div.l-boton { pointer-events: auto; cursor: pointer; }
 .l-pasa { pointer-events: none !important; }
@@ -277,3 +277,11 @@ html, body { background: #1A0A2A; }
 .hab-tabla td.sube { color: #9CFF6A; }
 .pase-col[data-pago="recogido"] .pc-p-premio, .pase-col[data-pago="recogido"] .pc-p-cantidad { opacity: 0.45; }
 .l-texto[style*="max-width"] { line-height: 1.15; }
+/* 0.6 · climas (Ayuda, pre-batalla y aviso al empezar) */
+.lista-climas { display: grid; gap: 10px; margin: 8px 0; }
+.ficha-clima { background: rgba(26, 10, 42, 0.55); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 12px; text-align: left; }
+.ficha-clima-cab { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+.ficha-clima .ico-clima { width: 48px; height: 48px; object-fit: contain; }
+.ficha-clima p { margin: 6px 0 4px; } .ficha-clima ul { margin: 2px 0 2px 18px; padding: 0; } .ficha-clima li { margin: 2px 0; }
+.dialogo-clima .ficha-clima { max-width: 620px; }
+.cofre-zona canvas, .cofre-zona img { width: 100%; height: 100%; display: block; }

@@ -19,7 +19,10 @@
     if (!N || !Array.isArray(N.oleadas)) throw new Error('Nivel no válido');
     const mazo = (op.mazo || []).filter(id => C.MONSTER[id]);
     const coleccion = op.coleccion || {};
-    const DIF = (C.DIFICULTAD || {})[op.dificultad] || (C.DIFICULTAD || {}).normal || { vida: 1, danio: 1, oro: 1 };
+    const DIF0 = (C.DIFICULTAD || {})[op.dificultad] || (C.DIFICULTAD || {}).normal || { vida: 1, danio: 1, oro: 1 };
+    // 0.8.1 · C.AJUSTE_DIFICULTAD (un solo sitio): vida, daño, separación, cantidad de aliens y energía inicial (mundos, torre e infinito; jefes incluidos)
+    const AJ = ((C.AJUSTE_DIFICULTAD || {})[(C.DIFICULTAD || {})[op.dificultad] ? op.dificultad : 'normal']) || {}, ajV = AJ.vida || 1, ajD = AJ.danio || 1, ajS = AJ.separacion || 1, ajC = AJ.cantidad || 1;
+    const DIF = Object.assign({}, DIF0, { vida: (DIF0.vida || 1) * ajV, danio: (DIF0.danio || 1) * ajD, vidaJefe: (DIF0.vidaJefe || DIF0.vida || 1) * ajV, danioJefe: (DIF0.danioJefe || DIF0.danio || 1) * ajD, energiaInicial: (DIF0.energiaInicial || 1) * (AJ.energiaInicial || 1) });
     const nivelDe = id => Math.max(1, Math.min(C.NIVEL_MAX, ((coleccion[id] || {}).nivel) || 1));
     const MJ = typeof C.MEJORA_POR_NIVEL === 'number' ? { pv: C.MEJORA_POR_NIVEL, danio: C.MEJORA_POR_NIVEL, otros: C.MEJORA_POR_NIVEL } : C.MEJORA_POR_NIVEL;
     const mult = (id, campo = 'otros') => 1 + (MJ[campo] || 0) * (nivelDe(id) - 1);
@@ -27,12 +30,33 @@
     const despues = (retraso, fn) => { if (retraso > 0) pendientes.push({ t: B.tiempo + retraso, fn }); else fn(); };
     const ev = e => { eventos.push(e); if (eventos.length > 2000) eventos.splice(0, eventos.length - 2000); };
     const B = {
-      nivel: N, mazo, tiempo: 0, energia: Math.round((N.energia !== undefined ? N.energia : C.ENERGIA.inicial) * (N.infinito ? 1 : (DIF.energiaInicial || 1))), estado: 'jugando',
+      nivel: N, mazo, tiempo: 0, energia: Math.round((N.energia !== undefined ? N.energia : C.ENERGIA.inicial) * (DIF.energiaInicial || 1)), estado: 'jugando',
       monster: [], aliens: [], proyectiles: [], orbes: [], recargas: {}, matados: 0, perdidos: 0, colocados: 0, energiaRecogida: 0,
       oleadaActual: 0, totalOleadas: N.oleadas.length, proximaCaida: C.ENERGIA.primeraCaida, oleadaInfinita: N.infinito ? 1 : 0, habilidadesUsadas: 0,
       dificultad: (C.DIFICULTAD || {})[op.dificultad] ? op.dificultad : 'normal', globales: {}, globalesUsadas: 0, caidos: [], cascos: 0, escudos: 0, retirados: 0, jefesMuertos: 0
     };
     mazo.forEach(id => { B.recargas[id] = 0; });
+    // 0.6 · Clima del nivel (C.CLIMAS): efectos genéricos (velAliens, danioTipo, vision, generaCada, rayos). op.clima lo fuerza (pruebas); null = sin clima.
+    let climaId = op.clima !== undefined ? (op.clima && C.CLIMAS && C.CLIMAS[op.clima] ? op.clima : null) : (C.climaDe ? C.climaDe(N) : null);
+    let CL = climaId ? C.CLIMAS[climaId] : null, EF = (CL && CL.efectos) || {};
+    const AzarClima = (op.azar || g.KKAzar).crear(((op.semilla === undefined ? 1 : +op.semilla || 1) * 31 + 7) >>> 0);   // azar aparte: el clima no cambia las oleadas
+    B.clima = climaId; B.climaPausa = 0; B.rayos = 0;
+    // 0.7 · zonas en el suelo: claros de luz (Farolillo), casillas en llamas (Magmito/Gólem) y charcos tóxicos (Setóxico)
+    B.claros = []; B.fuegos = []; B.charcos = [];
+    function enClaro(fila, x) { const c = Math.floor(x); return B.claros.some(k => Math.abs(fila - k.fila) <= k.radio && Math.abs(c - k.col) <= k.radio); }
+    B.enClaro = enClaro;
+    const fuegoEn = (fila, col) => B.fuegos.find(f => f.fila === fila && f.col === col);
+    const enCharco = m => B.charcos.find(k => k.fila === m.fila && m.col >= k.c0 && m.col <= k.c1);
+    const climaActivo = () => !!CL && B.climaPausa <= 0;
+    const ef = k => (climaActivo() ? EF[k] : undefined);
+    const factorClima = tipo => { const dt = ef('danioTipo'); return tipo && dt && dt[tipo] ? dt[tipo] : 1; };
+    let tRayo = EF.rayos ? EF.rayos.primera || EF.rayos.cada : Infinity;
+    // 0.8 · el clima puede cambiar en plena batalla (Titán Tormenta del evento Monster infinito); null = despejado
+    function cambiarClima(id) {
+      const nuevo = id && C.CLIMAS && C.CLIMAS[id] ? id : null; if (nuevo === climaId) return;
+      climaId = nuevo; CL = nuevo ? C.CLIMAS[nuevo] : null; EF = (CL && CL.efectos) || {}; B.clima = climaId; B.climaPausa = 0;
+      tRayo = EF.rayos ? B.tiempo + (EF.rayos.primera || EF.rayos.cada) : Infinity; ev({ tipo: 'clima_cambia', id: climaId });
+    }
     // Habilidades globales elegidas (máx. C.GLOBALES_MAX)
     const HG = C.HABILIDADES_GLOBALES || {};
     (op.globales || []).filter((id, i, a) => HG[id] && a.indexOf(id) === i).slice(0, C.GLOBALES_MAX || 3).forEach(id => {
@@ -48,11 +72,21 @@
       if (Object.keys(al).length) OLEADAS.push({ t: u.t + (DIF.oleadaExtra.dt || 30), aliens: al, cada: Math.max(1.2, u.cada || 2), extra: true, aviso: '¡Oleada extra de Difícil!' });
     }
     B.totalOleadas = OLEADAS.length; B.oleadas = OLEADAS;
+    // 0.8.1 · +cantidad de aliens por oleada (ceil sobre el total de no-jefes; no se añaden jefes extra)
+    function aliensDeOleada(o) {
+      const jefes = [], tropa = [];
+      for (const [clase, n] of Object.entries(o.aliens || {})) {
+        for (let k = 0; k < n; k++) (C.ALIENS[clase] && C.ALIENS[clase].jefe ? jefes : tropa).push(clase);
+      }
+      const objetivo = Math.ceil(tropa.length * ajC);
+      if (tropa.length && objetivo > tropa.length) for (let i = tropa.length; i < objetivo; i++) tropa.push(tropa[i % tropa.length]);
+      return tropa.concat(jefes);
+    }
     OLEADAS.forEach((o, i) => {
-      const lista = []; for (const [clase, n] of Object.entries(o.aliens)) for (let k = 0; k < n; k++) lista.push(clase);
+      const lista = aliensDeOleada(o);
       const filaUnica = o.fila === 'unica' ? Azar.entero(0, C.FILAS - 1) : null;
       if (o.aviso) avisos.push({ t: Math.max(0, o.t - 3), texto: o.aviso, fila: filaUnica !== null ? filaUnica : (typeof o.fila === 'number' ? o.fila : null), oleada: i });
-      Azar.barajar(lista).forEach((clase, k) => programa.push({ t: o.t + k * (o.cada || 0) * (DIF.densidad || 1), clase, fila: filaUnica !== null ? filaUnica : typeof o.fila === 'number' ? o.fila : Azar.entero(0, C.FILAS - 1), oleada: i }));
+      Azar.barajar(lista).forEach((clase, k) => programa.push({ t: o.t + k * (o.cada || 0) * (DIF.densidad || 1) * ajS, clase, fuerza: (o.fuerza || {})[clase], fila: filaUnica !== null ? filaUnica : typeof o.fila === 'number' ? o.fila : Azar.entero(0, C.FILAS - 1), oleada: i }));
     });
     programa.sort((a, b) => a.t - b.t || a.oleada - b.oleada);
     B.totalAliens = programa.length; let iProg = 0, iAviso = 0;
@@ -61,39 +95,65 @@
     const monsterEn = (f, c) => B.monster.find(m => m.col === c && cubre(m, f));
     const enFila = (a, f) => Math.abs(a.fila - f) <= (a.filasOcupa || 0);
     const enFilasDe = (a, m) => enFila(a, m.fila) || (m.dosCarriles && enFila(a, m.fila + 1));
-    function nuevoAlien(clase, fila, x) {
+    function nuevoAlien(clase, fila, x, fuerza) {
       const d = C.ALIENS[clase]; if (!d) return null;
       const fv = d.jefe && DIF.vidaJefe ? DIF.vidaJefe : DIF.vida, fd = d.jefe && DIF.danioJefe ? DIF.danioJefe : DIF.danio;
-      const pv = Math.round(d.pv * fv * (N.fuerza || 1));
+      const pv = Math.round(d.pv * fv * (N.fuerza || 1) * ((N.fuerzaAlien || {})[clase] || 1) * (fuerza || 1));
       const a = { uid: ++uid, clase, tipo: d.tipo, fila, x: x === undefined ? C.ENTRADA_ALIEN_X : x, pv, pvMax: pv, vel: d.vel, velBase: d.vel, dps: (d.dps || 0) * fd, armadura: d.armadura || 0,
         vuela: !!d.vuela, jefe: !!d.jefe, filasOcupa: d.filasOcupa || 0, tSuelta: d.cadaSuelta || 0, tInvoca: d.cadaInvoca || 0, iInvoca: 0, comiendo: null,
         saltos: d.saltos || 0, regen: d.regen || 0, veneno: d.veneno || 0, alcance: d.alcance || 0, lentoT: 0, lentoF: 1, auraF: 1, pegadoT: 0,
         casco: d.casco ? Math.round(d.casco * DIF.vida) : 0, escudo: d.escudo ? Math.round(d.escudo * DIF.vida) : 0, escudoMax: d.escudo ? Math.round(d.escudo * DIF.vida) : 0, sinGolpe: 0,
         tCambio: d.cambiaCarril ? d.cambiaCarril.cada : 0, tCura: d.curaAliens ? d.curaAliens.cada : 0, tPegado: 0, avisoBomba: false,
-        tPortal: d.portales ? d.portales.cada : 0, tSiega: d.siega ? d.siega.cada : 0, tExcava: d.excava ? d.excava.cada : 0, bajoTierra: 0, contra: d.contra || null };
+        tPortal: d.portales ? d.portales.cada : 0, tSiega: d.siega ? d.siega.cada : 0, tExcava: d.excava ? d.excava.cada : 0, bajoTierra: 0, contra: d.contra || null,
+        // 0.8 · Reina Enjambre, huevo, Titán Tormenta, Dron Vigía, Mecha Chatarrero y Chatarrín
+        tHuevo: d.reina ? d.reina.primerHuevo : 0, tAbre: d.reina ? d.reina.primeraAbre : 0, abiertoT: 0, tEclosion: d.eclosiona ? d.eclosiona.tras : 0,
+        tClima: d.titan ? d.titan.primera : 0, iClima: 0, tRayoJ: d.titan ? d.titan.rayo.primera : 0, tMarca: d.marca ? d.marca.primera : 0,
+        tEscF: d.escudoFrontal ? d.escudoFrontal.primera : 0, escudoFrontalT: 0, tLanza: d.lanza ? d.lanza.primera : 0, rearmandoT: 0, rearmado: false };
       B.aliens.push(a); ev({ tipo: 'aparece', uid: a.uid, clase, fila, x: a.x, jefe: a.jefe });
       return a;
     }
     function danarAlien(a, danio, tipo, extra = {}) {
       if (a.pv <= 0) return 0;
-      if (a.bajoTierra > 0) { if (!extra.silencioso) ev({ tipo: 'inmune', uid: a.uid }); return 0; }
-      let d = danio * multiplicador(C, tipo, a.tipo) * (1 - a.armadura);
+      if (a.bajoTierra > 0 || a.rearmandoT > 0) { if (!extra.silencioso) ev({ tipo: 'inmune', uid: a.uid }); return 0; }
+      const dA0 = C.ALIENS[a.clase] || {};
+      // 0.8 · Reina Enjambre: solo recibe daño con el abdomen abierto · Mecha Chatarrero: el escudo frontal para todo (lo quita el «Imán» de Tuerca)
+      if ((dA0.reina && !(a.abiertoT > 0)) || a.escudoFrontalT > 0) { if (!extra.silencioso) ev({ tipo: 'inmune', uid: a.uid }); return 0; }
+      let d = danio * multiplicador(C, tipo, a.tipo) * (1 - a.armadura) * factorClima(tipo);
       if (a.vuela && extra.antiaereo) d *= extra.antiaereo;
       d = Math.max(extra.silencioso ? 0 : 1, d); a.sinGolpe = 0;
-      if (a.escudo > 0) { const x = Math.min(a.escudo, d); a.escudo -= x; d -= x; if (a.escudo <= 0) { a.escudo = 0; B.escudos++; ev({ tipo: 'escudo_roto', uid: a.uid }); } }
+      const dA = C.ALIENS[a.clase] || {};
+      if (a.escudo > 0 && dA.escudoCeniza && extra.rompeCeniza) { a.escudo = 0; B.escudos++; ev({ tipo: 'escudo_roto', uid: a.uid }); }   // 0.7 · Geyserín rompe el escudo de ceniza de un golpe
+      if (a.escudo > 0) { let fe = dA.escudoCeniza ? (tipo === 'agua' ? dA.escudoCeniza.agua : dA.escudoCeniza.otros) : 1; if (extra.rompe) fe *= extra.rompe;   // 0.7 · Cenizo (el agua lo rompe) y Pedernal (×2,5 a escudos)
+        const x = Math.min(a.escudo, d * fe); a.escudo -= x; d -= x / fe; if (a.escudo <= 0) { a.escudo = 0; B.escudos++; ev({ tipo: 'escudo_roto', uid: a.uid }); } }
       if (a.casco > 0 && d > 0) { const x = Math.min(a.casco, d); a.casco -= x; d -= x; if (a.casco <= 0) { a.casco = 0; B.cascos++; ev({ tipo: 'casco_roto', uid: a.uid }); } }
       a.pv -= d;
+      // 0.7 · Gólem de Magma: al bajar del umbral se parte en dos (el jefe cuenta como derrotado)
+      if (dA.parteEn && !a.partido && a.pv > 0 && a.pv <= a.pvMax * dA.parteEn.umbral) {
+        a.partido = true; const fs = [a.fila - 1, a.fila + 1].map(f => Math.max(0, Math.min(C.FILAS - 1, f)));
+        ev({ tipo: 'parte', uid: a.uid, fila: a.fila, x: a.x, clase: dA.parteEn.clase });
+        const xP = a.x, retP = C.retrasoEvento && C.archivoAlien ? C.retrasoEvento(C.archivoAlien(a.clase) + '_division') || 0 : 0;   // los Magmitos salen en el fotograma de evento de «división»
+        despues(retP, () => { for (let k = 0; k < (dA.parteEn.n || 2); k++) nuevoAlien(dA.parteEn.clase, fs[k % 2], xP + 0.1 * k); });
+        a.pv = 0; B.matados++; if (a.jefe) B.jefesMuertos++; ev({ tipo: 'muere', uid: a.uid, clase: a.clase, fila: a.fila, x: a.x, parte: true }); return d;
+      }
       if (!extra.silencioso) ev({ tipo: 'golpe', uid: a.uid, danio: Math.round(d), eficacia: multiplicador(C, tipo, a.tipo), tipoAtaque: tipo });
+      if (a.pv <= 0 && dA.rearma && !a.rearmado) {   // 0.8 · Chatarrín: la 1.ª vez que cae se rearma (fotograma de evento de «rearmarse») y vuelve con media vida
+        a.rearmado = true; a.pv = 1; a.comiendo = null; a.rearmandoT = Math.max(0.3, C.retrasoEvento(C.archivoAlien(a.clase) + '_rearmarse') || 0.6); ev({ tipo: 'rearma', uid: a.uid }); return d; }
       if (a.pv <= 0) { a.pv = 0; B.matados++; if (a.jefe) B.jefesMuertos++; ev({ tipo: 'muere', uid: a.uid, clase: a.clase, fila: a.fila, x: a.x });
-        const sm = (C.ALIENS[a.clase] || {}).sueltaAlMorir; if (sm && sm.n) for (let k = 0; k < sm.n; k++) nuevoAlien(sm.clase, a.fila, a.x + (k ? 0.25 : 0)); }
+        if (dA.titan) cambiarClima(null);   // 0.8 · al caer el Titán Tormenta se despeja
+        const sm = dA.sueltaAlMorir; if (sm && sm.n) for (let k = 0; k < sm.n; k++) nuevoAlien(sm.clase, a.fila, a.x + (k ? 0.25 : 0));
+        const ch = dA.charcoMuerte; if (ch && a.x < C.COLUMNAS) { const c = Math.max(0, Math.min(C.COLUMNAS - 1, Math.floor(a.x))), k = { fila: a.fila, c0: c - (ch.radio || 0), c1: c + (ch.radio || 0), t: ch.duracion, factor: ch.factor };
+          B.charcos.push(k); ev({ tipo: 'charco_toxico', fila: k.fila, c0: k.c0, c1: k.c1, duracion: k.t }); } }
       return d;
     }
     function nuevoOrbe(x, fila, valor, origen) { const o = { uid: ++uid, x, fila, valor, vida: C.ENERGIA.duracionOrbe, origen }; B.orbes.push(o); ev({ tipo: 'orbe', uid: o.uid, x, fila, valor, origen }); return o; }
     // Daño de un alien a un Monster (por segundo × dt): «contra» su clase, escudos de habilidad y reflejo/espinas del Monster
     function morder(a, m, dpsBase, dt) {
-      const k = (a.contra && a.contra[m.rol]) || 1, danio = dpsBase * dt * multiplicador(C, a.tipo, m.tipo) * k * (m.escudoF || 1);
+      if (m.caidoT > 0) return 0;
+      const dA = C.ALIENS[a.clase] || {}, dM0 = C.MONSTER[m.id] || {};
+      const k = ((a.contra && a.contra[m.rol]) || 1) * (dA.fuego && dM0.inmuneFuego ? 0.5 : 1) * (m.marcaT > 0 ? (m.marcaF || 1.25) : 1), danio = dpsBase * dt * multiplicador(C, a.tipo, m.tipo) * k * (m.escudoF || 1);
       m.pv -= danio; m.sinGolpe = 0;
-      const d = C.MONSTER[m.id] || {};
+      if (dA.robaVida && a.pv > 0) a.pv = Math.min(a.pvMax, a.pv + danio * dA.robaVida);   // 0.7 · Chupón
+      const d = dM0;
       if (d.refleja && danio > 0) danarAlien(a, danio * d.refleja, m.tipo, { silencioso: true });
       if (d.espinas) { danarAlien(a, d.espinas * mult(m.id) * dt, m.tipo, { silencioso: true }); m.tEsp = (m.tEsp || 0) - dt; if (m.tEsp <= 0) { m.tEsp = 1.2; ev({ tipo: 'espinas', uid: m.uid, alien: a.uid }); } }   // solo visual (cada 1,2 s)
       if (m.pv <= 0) matarMonster(m);
@@ -101,6 +161,9 @@
     }
     function matarMonster(m) {
       if (!B.monster.includes(m)) return;
+      const dR = (C.MONSTER[m.id] || {}).renace;   // 0.7 · Salamandrín: «Renacer de ceniza» (una vez por batalla)
+      if (dR && !m.renacido) { m.renacido = true; m.pv = 1; m.caidoT = dR.tras || 2; m.noBloquea = true; m.carga = 0;
+        for (const a of B.aliens) if (a.comiendo === m.uid) a.comiendo = null; ev({ tipo: 'renace_cae', uid: m.uid }); return; }
       B.monster.splice(B.monster.indexOf(m), 1); if (!m.emergencia) { B.perdidos++; B.caidos.push({ id: m.id, fila: m.fila, col: m.col }); }
       for (const a of B.aliens) if (a.comiendo === m.uid) a.comiendo = null;
       ev({ tipo: 'muere_monster', uid: m.uid, id: m.id });
@@ -141,10 +204,12 @@
       ev({ tipo: 'recoge', uid: o.uid, valor: o.valor }); return o.valor;
     }
     const vivo = m => B.monster.includes(m);
-    const objetivoDelante = (m, alcance, incluyeVoladores) => {
+    const objetivoDelante = (m, alcance, incluyeVoladores, vision, sinHumo) => {
       let mejor = null;
       for (const a of B.aliens) {
         if (a.pv <= 0 || !enFilasDe(a, m) || (a.vuela && !incluyeVoladores) || a.bajoTierra > 0) continue;
+        if (sinHumo && B.humo && B.humo.includes(a.fila)) continue;   // 0.7 · cortina de humo de Fumarolo
+        if (vision !== undefined && a.x > vision && !a.comiendo && !a.dispara && !enClaro(a.fila, a.x)) continue;   // 0.6 · niebla: los de distancia y área no ven dentro (salvo a los que atacan a un Monster)
         const dx = a.x - (m.col + 0.5);
         if (dx < -0.6 || dx > alcance || a.x > C.COLUMNAS + 0.1) continue;
         if (!mejor || a.x < mejor.x) mejor = a;
@@ -166,25 +231,35 @@
       for (let i = B.orbes.length - 1; i >= 0; i--) { const o = B.orbes[i]; o.vida -= dt; if (o.vida <= 0) { B.orbes.splice(i, 1); ev({ tipo: 'orbe_fin', uid: o.uid }); } }
       for (const id in B.recargas) if (B.recargas[id] > 0) B.recargas[id] = Math.max(0, B.recargas[id] - dt);
       for (const id in B.globales) if (B.globales[id].cd > 0) B.globales[id].cd = Math.max(0, B.globales[id].cd - dt);
+      // 1b) 0.6 · Clima: «Claro de sol» lo quita unos segundos; en tormenta caen rayos (avisados) cada pocos segundos
+      if (B.climaPausa > 0) { B.climaPausa = Math.max(0, B.climaPausa - dt); if (B.climaPausa <= 0) ev({ tipo: 'clima_vuelve', id: climaId }); }
+      if (EF.rayos && B.tiempo >= tRayo) { tRayo += EF.rayos.cada; if (climaActivo() && B.aliens.some(a => a.pv > 0 && a.x < C.COLUMNAS)) avisarRayo(EF.rayos); }
       // 2) Avisos de eventos especiales y apariciones
       while (iAviso < avisos.length && avisos[iAviso].t <= B.tiempo) { const a = avisos[iAviso++]; ev({ tipo: 'aviso', texto: a.texto, fila: a.fila }); }
       while (iProg < programa.length && programa[iProg].t <= B.tiempo) {
         const p = programa[iProg++];
         if (p.oleada + 1 > B.oleadaActual) { B.oleadaActual = p.oleada + 1; ev({ tipo: 'oleada', n: B.oleadaActual, total: B.totalOleadas, final: B.oleadaActual === B.totalOleadas }); }
-        nuevoAlien(p.clase, p.fila);
+        nuevoAlien(p.clase, p.fila, undefined, p.fuerza);
       }
+      // 0.7 · zonas en el suelo
+      for (const L of [B.claros, B.fuegos, B.charcos]) for (let i = L.length - 1; i >= 0; i--) { L[i].t -= dt; if (L[i].t <= 0) { const z = L.splice(i, 1)[0]; if (L === B.fuegos) ev({ tipo: 'fuego_fin', fila: z.fila, col: z.col }); } }
+      // 0.7 · Fumarolo: cortina de humo en su fila (los de distancia no pueden apuntar ahí)
+      B.humo = []; for (const a of B.aliens) if (a.pv > 0 && a.x < C.COLUMNAS && (C.ALIENS[a.clase] || {}).humo) for (let f = a.fila - (a.filasOcupa || 0); f <= a.fila + (a.filasOcupa || 0); f++) if (!B.humo.includes(f)) B.humo.push(f);
       // 3) Monster
       for (const m of [...B.monster]) {
         if (!vivo(m)) continue;
         const d = C.MONSTER[m.id], k = mult(m.id);
+        if (m.caidoT > 0) { m.caidoT -= dt; if (m.caidoT <= 0) { m.caidoT = 0; m.pv = Math.round(m.pvMax * (d.renace.vida || 0.5)); m.noBloquea = !!d.noBloquea; ev({ tipo: 'renace', uid: m.uid }); } continue; }
         if (m.vence && B.tiempo >= m.vence) { B.monster.splice(B.monster.indexOf(m), 1); for (const a of B.aliens) if (a.comiendo === m.uid) a.comiendo = null; ev({ tipo: 'retira', uid: m.uid, vence: true }); continue; }
         if (d.habilidad && !m.sinHabilidad) { const seg = d.habilidad.carga || 30; m.carga = Math.min(100, (m.carga || 0) + 100 * dt / seg); }
         if (m.escudoT > 0) { m.escudoT -= dt; if (m.escudoT <= 0) m.escudoF = 1; }
+        if (m.marcaT > 0) { m.marcaT -= dt; if (m.marcaT <= 0) ev({ tipo: 'marca_fin', uid: m.uid }); }   // 0.8 · marca del Dron Vigía
+        if (B.fuegos.length && !d.inmuneFuego) { const f = fuegoEn(m.fila, m.col); if (f) { m.pv -= f.dps * dt * (m.escudoF || 1); m.sinGolpe = 0; if (m.pv <= 0) { matarMonster(m); continue; } } }
         if (m.venenoT > 0) { m.venenoT -= dt; m.pv -= (m.venenoDps || 0) * dt; if (m.pv <= 0) { matarMonster(m); continue; } }
         // Regeneración de los muros (C.REGENERACION): tras unos segundos sin golpes recuperan un % de su vida máxima por segundo
         const R = C.REGENERACION; m.sinGolpe += dt;
         if (R && !m.emergencia && R.roles.includes(d.rol) && m.pv < m.pvMax && m.sinGolpe >= R.pausaTrasGolpe) m.pv = Math.min(m.pvMax, m.pv + m.pvMax * R.porSegundo * dt);
-        if (d.genera) { m.tGenera -= dt; if (m.tGenera <= 0) { m.tGenera += d.cadaGenera;
+        if (d.genera) { m.tGenera -= dt; if (m.tGenera <= 0) { m.tGenera += d.cadaGenera * (ef('generaCada') || 1);
           const an = C.ARTE.animaciones['monster_' + m.id + '_energia'] ? 'energia' : 'ataque';   // Voltajo tiene animación propia; Chispín usa «ataque»
           ev({ tipo: 'genera', uid: m.uid, anim: an });
           despues(C.retrasoEvento('monster_' + m.id + '_' + an), () => { if (vivo(m)) nuevoOrbe(m.col + 0.5, m.fila, Math.round(d.genera * k), 'monster'); }); } }
@@ -206,9 +281,12 @@
             if (cand.length) ev({ tipo: 'ataque', uid: m.uid, anim: 'ataque' }); }
         }
         if (!d.danio) continue;
-        m.tAtaque = Math.max(0, m.tAtaque - dt); if (m.tAtaque > 0) continue;
+        { let vA = 1; const ch = !d.inmuneBarro && B.charcos.length && enCharco(m); if (ch) vA *= ch.factor;   // 0.7 · charco de Setóxico (Musgón es inmune)
+          if (d.cadenciaClima && climaActivo() && d.cadenciaClima.climas.includes(climaId)) vA *= d.cadenciaClima.factor;   // Ranazo con lluvia
+          m.tAtaque = Math.max(0, m.tAtaque - dt * vA); }
+        if (m.tAtaque > 0) continue;
         const aire = C.ATACAN_VOLADORES.includes(d.rol);
-        const obj = objetivoDelante(m, d.alcance, aire);
+        const obj = objetivoDelante(m, d.alcance, aire, (d.rol === 'distancia' || d.rol === 'area') && !(d.inmuneCeniza && climaId === 'ceniza') ? ef('vision') : undefined, d.rol === 'distancia');
         if (!obj) continue;
         m.tAtaque = d.cadencia; ev({ tipo: 'ataque', uid: m.uid, anim: 'ataque', objetivo: obj.uid, tipoAtaque: d.tipo });
         const objUid = obj.uid, x0 = obj.x, f0 = obj.fila;
@@ -216,7 +294,7 @@
           if (!vivo(m)) return;
           const kk = mult(m.id, 'danio');
           if (d.rol === 'distancia') { const fila = enFila(obj, m.fila) || !m.dosCarriles ? m.fila : m.fila + 1;
-            const p = { uid: ++uid, fila, x: m.col + 0.5, vel: d.proyectil || 7, danio: d.danio * kk, tipo: d.tipo, antiaereo: d.antiaereo || 0, de: m.uid, perfora: d.perfora || 1, golpeados: [], baba: d.baba || null };
+            const p = { uid: ++uid, fila, x: m.col + 0.5, vel: d.proyectil || 7, danio: d.danio * kk, tipo: d.tipo, antiaereo: d.antiaereo || 0, de: m.uid, perfora: d.perfora || 1, golpeados: [], baba: d.baba || null, rompe: d.rompeEscudos || 0 };
             B.proyectiles.push(p); ev({ tipo: 'disparo', uid: p.uid, fila: p.fila, x: p.x, tipoAtaque: d.tipo }); }
           else if (d.rol === 'cuerpo' || d.rol === 'muro') {
             let o = B.aliens.find(a => a.uid === objUid && a.pv > 0); if (o && (o.x - (m.col + 0.5) > d.alcance + 0.3)) o = null;
@@ -228,7 +306,8 @@
           else if (d.rol === 'area') {
             const o = B.aliens.find(a => a.uid === objUid && a.pv > 0), x = o ? o.x : x0, fila = o ? o.fila : f0;
             ev({ tipo: 'area', x, fila, radio: d.radio, filas: d.filasArea || 0, tipoAtaque: d.tipo, desde: m.uid, x0: m.col + 0.5 });
-            for (const a of [...B.aliens]) if (a.pv > 0 && Math.abs(a.x - x) <= d.radio && Math.abs(a.fila - fila) <= (d.filasArea || 0) + (a.filasOcupa || 0)) danarAlien(a, d.danio * kk, d.tipo);
+            for (const a of [...B.aliens]) if (a.pv > 0 && Math.abs(a.x - x) <= d.radio && Math.abs(a.fila - fila) <= (d.filasArea || 0) + (a.filasOcupa || 0)) danarAlien(a, d.danio * kk, d.tipo, { rompeCeniza: d.rompeCeniza });
+            if (d.apagaFuego) for (let i = B.fuegos.length - 1; i >= 0; i--) { const f = B.fuegos[i]; if (Math.abs(f.col + 0.5 - x) <= d.radio + 0.5 && Math.abs(f.fila - fila) <= (d.filasArea || 0)) { B.fuegos.splice(i, 1); ev({ tipo: 'fuego_fin', fila: f.fila, col: f.col, apagado: true }); } }
           }
         });
       }
@@ -237,7 +316,12 @@
       for (let i = B.proyectiles.length - 1; i >= 0; i--) {
         const p = B.proyectiles[i], x0 = p.x; p.x += p.vel * dt; let blanco = null;
         for (const a of B.aliens) { const r = 0.35 + (a.jefe ? 0.4 : 0); if (a.pv > 0 && a.bajoTierra <= 0 && enFila(a, p.fila) && !p.golpeados.includes(a.uid) && a.x >= x0 - r && a.x <= p.x + r && (!blanco || a.x < blanco.x)) blanco = a; }
-        if (blanco) { danarAlien(blanco, p.danio, p.tipo, { antiaereo: p.antiaereo }); if (p.baba) ev({ tipo: 'baba', uid: blanco.uid }); if (p.baba && blanco.pv > 0) lentificar(blanco, p.baba.factor, p.baba.duracion);
+        // 0.6 · Brumoso: puede esquivar el disparo (más con niebla); el proyectil sigue de largo
+        const dB = blanco && C.ALIENS[blanco.clase]; let pEsq = dB && dB.esquiva ? ((climaActivo() && dB.esquivaClima && dB.esquivaClima[climaId]) || dB.esquiva) : 0;
+        if (pEsq && B.claros.length) { const tir = B.monster.find(m => m.uid === p.de);   // 0.7 · Luz del claro: dentro no se esquiva y los aliados de dentro afinan la puntería
+          if (enClaro(blanco.fila, blanco.x)) pEsq = 0; else if (tir) { const k = B.claros.find(c => Math.abs(tir.fila - c.fila) <= c.radio && Math.abs(tir.col - c.col) <= c.radio); if (k) pEsq = Math.max(0, pEsq - (k.precision || 0)); } }
+        if (blanco && pEsq && AzarClima.siguiente() < pEsq) { p.golpeados.push(blanco.uid); ev({ tipo: 'esquiva', uid: blanco.uid }); continue; }
+        if (blanco) { danarAlien(blanco, p.danio, p.tipo, { antiaereo: p.antiaereo, rompe: p.rompe }); if (p.baba) ev({ tipo: 'baba', uid: blanco.uid }); if (p.baba && blanco.pv > 0) lentificar(blanco, p.baba.factor, p.baba.duracion);
           p.golpeados.push(blanco.uid); if (p.golpeados.length >= p.perfora) { B.proyectiles.splice(i, 1); ev({ tipo: 'impacto', uid: p.uid }); } }
         else if (p.x > C.COLUMNAS + 1) { B.proyectiles.splice(i, 1); ev({ tipo: 'impacto', uid: p.uid, fallo: true }); }
       }
@@ -247,8 +331,10 @@
         const d = C.ALIENS[a.clase];
         if (a.lentoT > 0) { a.lentoT -= dt; if (a.lentoT <= 0) a.lentoF = 1; }
         if (a.pegadoT > 0) a.pegadoT = Math.max(0, a.pegadoT - dt);
-        a.vel = a.velBase * (a.lentoT > 0 ? a.lentoF : 1) * (a.auraF || 1) * (a.pegadoT > 0 ? 0 : 1); a.auraF = 1;
+        a.vel = a.velBase * (a.lentoT > 0 ? a.lentoF : 1) * (a.auraF || 1) * (a.pegadoT > 0 ? 0 : 1) * (ef('velAliens') || 1); a.auraF = 1;
         if (a.regen && a.pv < a.pvMax) a.pv = Math.min(a.pvMax, a.pv + a.regen * dt);
+        // 0.6 · Lodoso / Hidra: con lluvia o tormenta se curan solos
+        if (d.regenClima && climaActivo() && d.regenClima.climas.includes(climaId) && a.pv < a.pvMax) a.pv = Math.min(a.pvMax, a.pv + d.regenClima.porSegundo * DIF.vida * dt);
         // Escudo de energía (Escudero): se recarga si lleva un rato sin recibir golpes
         a.sinGolpe += dt;
         if (d.escudoRegen && a.escudoMax && a.escudo < a.escudoMax && a.sinGolpe >= d.escudoRegen.tras) { const antes = a.escudo; a.escudo = Math.min(a.escudoMax, a.escudo + d.escudoRegen.porSegundo * dt); if (antes <= 0 && a.escudo > 0) ev({ tipo: 'escudo_vuelve', uid: a.uid }); }
@@ -256,6 +342,39 @@
         if (d.curaAliens) { a.tCura -= dt; if (a.tCura <= 0) { a.tCura += d.curaAliens.cada; let alguno = false;
           for (const o of B.aliens) if (o !== a && o.pv > 0 && o.pv < o.pvMax && Math.abs(o.fila - a.fila) <= d.curaAliens.filas && Math.abs(o.x - a.x) <= d.curaAliens.radio) { o.pv = Math.min(o.pvMax, o.pv + d.curaAliens.cantidad * DIF.vida); alguno = true; ev({ tipo: 'cura_alien', uid: o.uid, desde: a.uid }); }
           if (alguno) ev({ tipo: 'ataque', uid: a.uid, anim: 'ataque' }); } }
+        // ---------- 0.8 ----------
+        if (a.rearmandoT > 0) { a.rearmandoT -= dt; if (a.rearmandoT <= 0) { a.rearmandoT = 0; a.pv = Math.round(a.pvMax * (d.rearma.vida || 0.5)); ev({ tipo: 'rearmado', uid: a.uid }); } continue; }
+        const retA = an => C.retrasoEvento(C.archivoAlien(a.clase) + '_' + an) || 0;
+        if (d.eclosiona) { a.tEclosion -= dt; if (a.tEclosion <= 0) {   // huevo de la Reina: si nadie lo rompe a tiempo, sale un alien
+          const clase = Azar.elegir(d.eclosiona.clases), fila = a.fila, x = a.x; a.pv = 0; ev({ tipo: 'muere', uid: a.uid, clase: a.clase, fila, x, eclosion: true });
+          despues(retA('eclosion'), () => nuevoAlien(clase, fila, x)); continue; } }
+        if (d.reina && a.x < C.COLUMNAS) { const R = d.reina;
+          if (a.abiertoT > 0) { a.abiertoT -= dt; if (a.abiertoT <= 0) { a.abiertoT = 0; ev({ tipo: 'abdomen', uid: a.uid, abierto: false }); } }
+          else { a.tAbre -= dt; if (a.tAbre <= 0) { a.tAbre = R.cadaAbre; a.abiertoT = R.abierto; ev({ tipo: 'abdomen', uid: a.uid, abierto: true }); } }
+          a.tHuevo -= dt; if (a.tHuevo <= 0) { a.tHuevo = R.cadaHuevo; ev({ tipo: 'pone_huevo', uid: a.uid, anim: 'poner_huevo' });
+            despues(retA('poner_huevo'), () => { if (a.pv <= 0) return;
+              // El huevo sale en un carril vecino: si naciera delante en el suyo, tapa todos los disparos y la Reina no recibe daño ni cuando abre el abdomen (la oleada 5 no acaba).
+              const filas = [a.fila - 1, a.fila + 1].filter(f => f >= 0 && f < C.FILAS);
+              const fila = filas.length ? filas[(a.uid + B.aliens.length) % filas.length] : a.fila;
+              const x = filas.length ? a.x : Math.min(C.COLUMNAS - 0.2, a.x + 0.8);
+              nuevoAlien(R.huevo, fila, Math.max(1.2, x)); }); } }
+        if (d.titan && a.x < C.COLUMNAS) { const T = d.titan;
+          a.tClima -= dt; if (a.tClima <= 0) { a.tClima = T.cada; const id = T.climas[a.iClima++ % T.climas.length]; ev({ tipo: 'invoca_clima', uid: a.uid, anim: 'invocar_clima', clima: id });
+            despues(retA('invocar_clima'), () => { if (a.pv > 0) cambiarClima(id); }); }
+          a.tRayoJ -= dt; if (a.tRayoJ <= 0) { a.tRayoJ = T.rayo.cada; const cand = B.monster.filter(m => !(m.caidoT > 0));
+            const obj = cand.length ? (cand.filter(m => m.fila === a.fila).sort((x, y) => y.col - x.col)[0] || Azar.elegir(cand)) : null;
+            if (obj) { ev({ tipo: 'ataque', uid: a.uid, anim: 'rayo' }); despues(retA('rayo'), () => { if (a.pv > 0 && vivo(obj)) { ev({ tipo: 'rayo_titan', uid: a.uid, objetivo: obj.uid, fila: obj.fila, col: obj.col }); morder(a, obj, T.rayo.danio * (DIF.danioJefe || DIF.danio), 1); } }); } } }
+        if (d.marca && a.x < C.COLUMNAS) { a.tMarca -= dt; if (a.tMarca <= 0) { a.tMarca = d.marca.cada;   // Dron Vigía: marca una defensa (+25 % de daño recibido)
+          const cand = B.monster.filter(m => !(m.marcaT > 0) && m.col + 0.5 < a.x); const obj = cand.filter(m => cubre(m, a.fila)).sort((x, y) => y.col - x.col)[0] || cand.sort((x, y) => Math.abs(x.fila - a.fila) - Math.abs(y.fila - a.fila) || y.col - x.col)[0];
+          if (obj) { ev({ tipo: 'ataque', uid: a.uid, anim: 'marcar' }); despues(retA('marcar'), () => { if (a.pv > 0 && vivo(obj)) { obj.marcaT = d.marca.duracion; obj.marcaF = d.marca.factor; ev({ tipo: 'marca', uid: obj.uid, desde: a.uid, duracion: d.marca.duracion }); } }); } } }
+        if (d.escudoFrontal && a.x < C.COLUMNAS) { const E = d.escudoFrontal;   // Mecha Chatarrero: escudo frontal cada cierto tiempo
+          if (a.escudoFrontalT > 0) { a.escudoFrontalT -= dt; if (a.escudoFrontalT <= 0) { a.escudoFrontalT = 0; ev({ tipo: 'escudo_frontal', uid: a.uid, activo: false }); } }
+          else { a.tEscF -= dt; if (a.tEscF <= 0) { a.tEscF = E.cada; a.escudoFrontalT = E.duracion; ev({ tipo: 'escudo_frontal', uid: a.uid, activo: true }); } } }
+        if (d.lanza && a.x < C.COLUMNAS) { a.tLanza -= dt; if (a.tLanza <= 0) { a.tLanza = d.lanza.cada;   // Mecha: lanza un coche en parábola a una defensa de su fila o las vecinas
+          const cand = B.monster.filter(m => Math.abs(m.fila - a.fila) <= 1 && m.col + 0.5 < a.x && !(m.caidoT > 0)).sort((x, y) => x.col - y.col); const obj = cand[0];
+          if (obj) { const fila = obj.fila, col = obj.col; ev({ tipo: 'lanza', uid: a.uid, anim: 'lanzar', fila, col, x: a.x, filaDe: a.fila, vuelo: d.lanza.vuelo || 0.7 });
+            despues(retA('lanzar') + (d.lanza.vuelo || 0.7), () => { if (a.pv <= 0) return; ev({ tipo: 'coche', fila, col });
+              for (const m of [...B.monster]) if (Math.abs(m.fila - fila) <= (d.lanza.radio || 0) && Math.abs(m.col - col) <= (d.lanza.radio || 0)) morder(a, m, d.lanza.danio * (DIF.danioJefe || DIF.danio), 1); }); } } }
         // Jefe Agujero: abre un portal y teletransporta a un alien a otro carril (y algo más adelante)
         if (d.portales && a.x < C.COLUMNAS) { a.tPortal -= dt; if (a.tPortal <= 0) { a.tPortal += d.portales.cada;
           const cand = B.aliens.filter(o => o !== a && o.pv > 0 && !o.jefe && o.x < C.COLUMNAS); const o = cand.length ? Azar.elegir(cand) : null;
@@ -281,6 +400,8 @@
         if (d.cambiaCarril && a.x < C.COLUMNAS - 0.2 && a.pegadoT <= 0) { a.tCambio -= dt; if (a.tCambio <= 0) { a.tCambio += d.cambiaCarril.cada;
           const opciones = [a.fila - 1, a.fila, a.fila + 1].filter(f => f >= 0 && f < C.FILAS).map(f => ({ f, p: peligroCarril(f, a.x) - (f === a.fila ? 0.01 : 0) })).sort((x, y) => x.p - y.p);
           if (opciones[0].f !== a.fila) { const de = a.fila; a.fila = opciones[0].f; a.comiendo = null; ev({ tipo: 'cambia_carril', uid: a.uid, de, a: a.fila }); } } }
+        if (d.dejaFuego && !a.vuela && a.x < C.COLUMNAS && a.x > 0) { const col = Math.floor(a.x), f = fuegoEn(a.fila, col);   // 0.7 · Magmito: fuego en la casilla que pisa
+          if (f) f.t = Math.max(f.t, d.dejaFuego.duracion); else { B.fuegos.push({ fila: a.fila, col, t: d.dejaFuego.duracion, dps: d.dejaFuego.dps * DIF.danio }); ev({ tipo: 'fuego', fila: a.fila, col, duracion: d.dejaFuego.duracion }); } }
         let bloqueo = null;
         if (!a.vuela) for (const m of B.monster) if (!m.noBloquea && cubre(m, a.fila) && a.x - 0.4 <= m.col + 1 && a.x >= m.col + 0.3) { bloqueo = m; break; }
         // Platillín: dispara de pasada al Monster de su carril sin pararse
@@ -296,7 +417,7 @@
             continue;
           }
         }
-        if (bloqueo && a.saltos > 0 && bloqueo.rol === 'muro') {
+        if (bloqueo && a.saltos > 0 && (bloqueo.rol === 'muro' || d.saltaCualquiera)) {   // Saltarín: solo muros · 0.7 Mosquitón (vuela bajo): el primero que encuentre
           a.saltos--; a.x = bloqueo.col - 0.15; a.comiendo = null; ev({ tipo: 'salta', uid: a.uid, sobre: bloqueo.uid });
           if (a.x <= C.LINEA_BASE_X) { B.estado = 'perdida'; ev({ tipo: 'perdida', uid: a.uid, fila: a.fila }); return; }
           continue;
@@ -318,17 +439,48 @@
         }
       }
       for (let i = B.aliens.length - 1; i >= 0; i--) if (B.aliens[i].pv <= 0) B.aliens.splice(i, 1);
-      // 6) Victoria o siguiente oleada del modo infinito
-      if (iProg >= programa.length && B.aliens.length === 0 && !pendientes.length) {
-        if (N.infinito) {
-          B.oleadaInfinita = (B.oleadaInfinita || 1) + 1;
-          const o = C.oleadaInfinita(B.oleadaInfinita);
-          const lista = []; for (const [clase, n] of Object.entries(o.aliens || {})) for (let k = 0; k < n; k++) lista.push(clase);
-          Azar.barajar(lista).forEach((clase, k) => programa.push({ t: B.tiempo + (o.t || 6) + k * (o.cada || 2), clase, fila: Azar.entero(0, C.FILAS - 1), oleada: B.oleadaInfinita - 1 }));
-          B.totalOleadas = programa.length; B.totalAliens += lista.length;
-          ev({ tipo: 'oleada_infinita', n: B.oleadaInfinita });
-        } else { B.estado = 'ganada'; ev({ tipo: 'ganada' }); }
+      // 6) Victoria, siguiente oleada del modo infinito, o adelantar la siguiente si el campo ya está vacío
+      if (B.aliens.length === 0 && !pendientes.length) {
+        const espera = (C.ESPERA_SIGUIENTE_OLEADA != null ? C.ESPERA_SIGUIENTE_OLEADA : 2.5);
+        if (iProg >= programa.length) {
+          if (N.infinito) {
+            B.oleadaInfinita = (B.oleadaInfinita || 1) + 1;
+            const o = N.jefeEvento && C.oleadaEventoInfinito ? C.oleadaEventoInfinito(B.oleadaInfinita, N.jefeEvento) : C.oleadaInfinita(B.oleadaInfinita);
+            const lista = aliensDeOleada(o);
+            Azar.barajar(lista).forEach((clase, k) => programa.push({ t: B.tiempo + espera + k * (o.cada || 2) * ajS, clase, fuerza: (o.fuerza || {})[clase], fila: Azar.entero(0, C.FILAS - 1), oleada: B.oleadaInfinita - 1 }));
+            B.totalOleadas = programa.length; B.totalAliens += lista.length;
+            ev({ tipo: 'oleada_infinita', n: B.oleadaInfinita });
+          } else { B.estado = 'ganada'; ev({ tipo: 'ganada' }); }
+        } else if (iProg > 0) {
+          // 0.8.1 · en la campaña el «t» de cada oleada es absoluto desde el inicio; si se limpia pronto, se adelanta la siguiente
+          const proximo = programa[iProg].t;
+          if (proximo > B.tiempo + espera) {
+            const adelanto = proximo - (B.tiempo + espera);
+            for (let k = iProg; k < programa.length; k++) programa[k].t -= adelanto;
+            for (let k = iAviso; k < avisos.length; k++) avisos[k].t -= adelanto;
+          }
+        }
       }
+    }
+    // 0.6 · Rayo de tormenta: elige casilla (casi siempre donde va a estar un alien), la marca «aviso» segundos y cae
+    function avisarRayo(R) {
+      const vivos = B.aliens.filter(a => a.pv > 0 && a.x < C.COLUMNAS - 0.2 && a.bajoTierra <= 0);
+      let fila, x;
+      if (vivos.length && AzarClima.siguiente() < (R.alAlien === undefined ? 0.7 : R.alAlien)) { const a = AzarClima.elegir(vivos); fila = a.fila; x = Math.max(0.5, Math.min(C.COLUMNAS - 0.5, a.x - (a.vel || 0) * (R.aviso || 1.5))); }
+      else { fila = AzarClima.entero(0, C.FILAS - 1); x = AzarClima.entero(0, C.COLUMNAS - 1) + 0.5; }
+      const col = Math.max(0, Math.min(C.COLUMNAS - 1, Math.floor(x)));
+      ev({ tipo: 'rayo_aviso', fila, x, col, en: R.aviso || 1.5 });
+      despues(R.aviso || 1.5, () => {
+        if (!climaActivo()) { ev({ tipo: 'rayo_fin', fila, col }); return; }
+        B.rayos++; ev({ tipo: 'rayo', fila, x, col });
+        const tocados = []; for (const a of [...B.aliens]) if (a.pv > 0 && a.bajoTierra <= 0 && enFila(a, fila) && Math.abs(a.x - x) <= 0.8) { tocados.push(a); danarAlien(a, R.danioAlien || 150, null); }
+        if (R.arcoMetal) for (const t of tocados.filter(a => (C.ALIENS[a.clase] || {}).metal)) {   // 0.8 · tormenta eléctrica: en metal el rayo salta a la casilla vecina
+          ev({ tipo: 'rayo_arco', fila: t.fila, x: t.x }); for (const o of [...B.aliens]) if (o !== t && !tocados.includes(o) && o.pv > 0 && enFila(o, t.fila) && Math.abs(o.x - t.x) <= 1.6) danarAlien(o, (R.danioAlien || 150) * (R.arcoMetal || 0.6), null); }
+        for (const m of [...B.monster]) if (cubre(m, fila) && m.col === col && !(m.caidoT > 0)) {
+          if ((R.inmunes || []).includes(m.tipo)) { m.carga = Math.min(100, (m.carga || 0) + (R.cargaInmune || 0)); ev({ tipo: 'rayo_carga', uid: m.uid }); }
+          else { m.pv -= (R.danioMonster || 0) * (m.escudoF || 1); m.sinGolpe = 0; if (m.pv <= 0) matarMonster(m); }
+        }
+      });
     }
     let resto = 0;
     function paso(dt) {
@@ -342,7 +494,7 @@
       return { estado: B.estado, tiempo: Math.round(B.tiempo), matados: B.matados, totalAliens: B.totalAliens, colocados: B.colocados, energiaRecogida: B.energiaRecogida, oleada: B.oleadaActual, oleadas,
         oleadasSuperadas: N.infinito ? Math.max(0, (B.oleadaInfinita || 1) - 1) : (B.estado === 'ganada' ? B.totalOleadas : Math.max(0, B.oleadaActual - 1)),
         perdidos: B.perdidos, habilidades: B.habilidadesUsadas, globales: B.globalesUsadas, cascos: B.cascos, escudos: B.escudos, retirados: B.retirados, jefes: B.jefesMuertos,
-        dificultad: B.dificultad, dobleRecompensa: !!B.globales.doble_recompensa, infinito: !!N.infinito,
+        dificultad: B.dificultad, clima: climaId, rayos: B.rayos, dobleRecompensa: !!B.globales.doble_recompensa, infinito: !!N.infinito,
         puntos: N.infinito && C.puntosInfinito ? C.puntosInfinito(oleadas, B.matados, B.tiempo) : 0, estrellas: B.estado === 'ganada' ? C.estrellas(B.perdidos) : 0 };
     }
     const progresoOleadas = () => (programa.length ? iProg / programa.length : 1);
@@ -359,7 +511,7 @@
       else if (h.efecto === 'dano_aire') { for (const a of [...B.aliens]) if (a.pv > 0 && (a.vuela || enFila(a, m.fila))) dano(a, h.danio || 100); ev({ tipo: 'hab_dano', uid: m.uid, modo: 'aire' }); }
       else if (h.efecto === 'lento_carril') { for (const a of B.aliens) if (a.pv > 0 && enAlcanceFilas(a, m, h.filas)) lentificar(a, h.factor || 0.5, h.duracion || 4); ev({ tipo: 'hab_lento', uid: m.uid, filas: h.filas || 0 }); }
       else if (h.efecto === 'baba_carril') { for (const a of [...B.aliens]) if (a.pv > 0 && enAlcanceFilas(a, m, h.filas)) { dano(a, h.danio || 60); if (a.pv > 0) lentificar(a, h.factor || 0.5, h.duracion || 4); } ev({ tipo: 'hab_lento', uid: m.uid, filas: h.filas || 0, baba: true }); }
-      else if (h.efecto === 'parar_carril') { for (const a of B.aliens) if (a.pv > 0 && enAlcanceFilas(a, m, h.filas)) a.pegadoT = Math.max(a.pegadoT, (h.duracion || 2) * (a.jefe ? 0.5 : 1)); ev({ tipo: 'hab_lento', uid: m.uid, filas: h.filas || 0, para: true }); }
+      else if (h.efecto === 'parar_carril') { for (const a of B.aliens) if (a.pv > 0 && enAlcanceFilas(a, m, h.filas)) a.pegadoT = Math.max(a.pegadoT, (h.duracion || 2) * (a.jefe ? 0.5 : 1)); if (h.id === 'muro_obsidiana') ev({ tipo: 'muro_obsidiana', uid: m.uid, fila: m.fila, col: m.col, duracion: h.duracion || 4 }); ev({ tipo: 'hab_lento', uid: m.uid, filas: h.filas || 0, para: true }); }
       else if (h.efecto === 'cura_todos') { for (const o of B.monster) { o.pv = Math.min(o.pvMax, o.pv + o.pvMax * (h.cura || 0.25)); ev({ tipo: 'cura', uid: o.uid, desde: m.uid }); } ev({ tipo: 'hab_cura', uid: m.uid }); }
       else if (h.efecto === 'cura_zona') { for (const o of B.monster) if (Math.abs(o.fila - m.fila) <= (h.radio || 1) && Math.abs(o.col - m.col) <= (h.radio || 1)) { o.pv = Math.min(o.pvMax, o.pv + o.pvMax * (h.cura || 0.3)); ev({ tipo: 'cura', uid: o.uid, desde: m.uid }); } ev({ tipo: 'hab_cura', uid: m.uid }); }
       else if (h.efecto === 'cura_carril') { for (const o of B.monster) if (cubre(o, m.fila) || o.fila === m.fila) { o.pv = Math.min(o.pvMax, o.pv + o.pvMax * (h.cura || 0.4)); ev({ tipo: 'cura', uid: o.uid, desde: m.uid }); } ev({ tipo: 'hab_cura', uid: m.uid }); }
@@ -369,6 +521,23 @@
         ev({ tipo: 'hab_dano', uid: m.uid, modo: 'mordedores' }); }
       else if (h.efecto === 'escudo') { for (const o of B.monster) if (Math.abs(o.fila - m.fila) <= 1 + (m.dosCarriles ? 1 : 0) && Math.abs(o.col - m.col) <= 1) { o.escudoF = h.factor || 0.4; o.escudoT = h.duracion || 5; } ev({ tipo: 'hab_escudo', uid: m.uid }); }
       else if (h.efecto === 'energia') { B.energia = Math.min(C.ENERGIA.maximo, B.energia + (h.energia || 50)); ev({ tipo: 'hab_energia', uid: m.uid, valor: h.energia || 50 }); }
+      // 0.7 · Farolillo: claro de luz 3×3 · Ranazo: lengüetazo · Geyserín: chorro de vapor
+      else if (h.efecto === 'luz_claro') { const k = { fila: m.fila, col: m.col, radio: h.radio || 1, t: h.duracion || 12, precision: h.precision || 0 }; B.claros.push(k); ev({ tipo: 'hab_luz', uid: m.uid, fila: k.fila, col: k.col, radio: k.radio, duracion: k.t }); }
+      else if (h.efecto === 'lengua') { const a = B.aliens.filter(o => o.pv > 0 && o.bajoTierra <= 0 && enFila(o, m.fila) && o.x >= m.col - 0.5 && o.x < C.COLUMNAS).sort((x, y) => x.x - y.x)[0];
+        if (a) { const de = a.x; dano(a, h.danio || 60); a.x = Math.min(C.COLUMNAS - 0.3, a.x + (h.empuje || 1) * (a.jefe ? 0.5 : 1)); a.comiendo = null; ev({ tipo: 'hab_lengua', uid: m.uid, objetivo: a.uid, de, a: a.x, fila: a.fila }); }
+        else ev({ tipo: 'hab_lengua', uid: m.uid, objetivo: null }); }
+      else if (h.efecto === 'iman') iman(m, h);
+      else if (h.efecto === 'apagar_fuego') { const n = B.fuegos.length; for (const f of B.fuegos) ev({ tipo: 'fuego_fin', fila: f.fila, col: f.col, apagado: true }); B.fuegos = [];
+        for (const a of [...B.aliens]) if (a.pv > 0) { if (h.rompeCeniza && a.escudo > 0 && (C.ALIENS[a.clase] || {}).escudoCeniza) { a.escudo = 0; B.escudos++; ev({ tipo: 'escudo_roto', uid: a.uid }); } dano(a, h.danio || 100); } ev({ tipo: 'hab_dano', uid: m.uid, modo: 'todos', apagados: n }); }
+    }
+    // 0.8 · Tuerca «Imán»: quita escudos (y el escudo frontal del Mecha) a los aliens de su fila y repara la defensa más dañada de al lado
+    function iman(m, h) {
+      let quitados = 0; for (const a of B.aliens) if (a.pv > 0 && enFila(a, m.fila) && a.x < C.COLUMNAS + 0.2) {
+        if (a.escudoFrontalT > 0) { a.escudoFrontalT = 0; ev({ tipo: 'escudo_frontal', uid: a.uid, activo: false, iman: true }); quitados++; }
+        if (a.escudo > 0) { a.escudo = 0; B.escudos++; ev({ tipo: 'escudo_roto', uid: a.uid }); quitados++; } }
+      const cerca = B.monster.filter(o => Math.abs(o.fila - m.fila) <= 1 && Math.abs(o.col - m.col) <= 1 && o.pv < o.pvMax).sort((x, y) => x.pv / x.pvMax - y.pv / y.pvMax)[0];
+      if (cerca) { cerca.pv = Math.min(cerca.pvMax, cerca.pv + (h.cura || 300)); ev({ tipo: 'cura', uid: cerca.uid, desde: m.uid }); }
+      ev({ tipo: 'hab_iman', uid: m.uid, fila: m.fila, quitados, reparado: cerca ? cerca.uid : null });
     }
     function activarHabilidad(uidM) {
       const m = B.monster.find(x => x.uid === uidM); if (!m) return { ok: false, motivo: 'no' };
@@ -409,6 +578,7 @@
       else if (h.efecto === 'lento_peor' || h.efecto === 'lento_tres') { const filas = filasPorPeligro().slice(0, h.efecto === 'lento_tres' ? 3 : 1).map(x => x.f); info.filas = filas;
         for (const a of B.aliens) if (a.pv > 0 && filas.includes(a.fila)) lentificar(a, h.factor || 0.4, h.duracion || 6); }
       else if (h.efecto === 'dano_peor') { const f = filasPorPeligro()[0].f; info.filas = [f]; for (const a of [...B.aliens]) if (a.pv > 0 && enFila(a, f)) danarAlien(a, h.danio || 200, null); }
+      else if (h.efecto === 'despejar') { if (!CL) return { ok: false, motivo: 'sin_clima' }; B.climaPausa = h.duracion || 15; info.duracion = B.climaPausa; info.clima = climaId; }
       else if (h.efecto === 'energia') { B.energia = Math.min(C.ENERGIA.maximo, B.energia + (h.energia || 100)); info.valor = h.energia; }
       // 0.5.1 · Refuerzos: todas las cartas recargadas al momento + energía
       else if (h.efecto === 'refuerzos') { for (const id in B.recargas) B.recargas[id] = 0; B.energia = Math.min(C.ENERGIA.maximo, B.energia + (h.energia || 0)); info.valor = h.energia; }
@@ -422,7 +592,7 @@
       s.usos++; s.cd = h.enfriamiento || 0; B.globalesUsadas++; ev(info);
       return { ok: true, hab: h };
     }
-    return Object.assign(B, { puedeColocar, colocar, retirar, recoger, paso, sacarEventos, resumen, progresoOleadas, tiempoPrimeraOleada, monsterEn, activarHabilidad, usarGlobal, estadoGlobales, programa: () => programa.slice() });
+    return Object.assign(B, { puedeColocar, colocar, retirar, recoger, paso, sacarEventos, resumen, progresoOleadas, tiempoPrimeraOleada, monsterEn, activarHabilidad, usarGlobal, estadoGlobales, climaActivo, cambiarClima, programa: () => programa.slice() });
   }
   g.MVABatalla = { crear, multiplicador, PASO };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.MVABatalla;

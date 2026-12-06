@@ -1,0 +1,269 @@
+{
+ "frames": {
+  "cofre_comun_apertura_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_01": {
+   "frame": {
+    "x": 482,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_02": {
+   "frame": {
+    "x": 964,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_03": {
+   "frame": {
+    "x": 1446,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_04": {
+   "frame": {
+    "x": 1928,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_05": {
+   "frame": {
+    "x": 2410,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_06": {
+   "frame": {
+    "x": 2892,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_07": {
+   "frame": {
+    "x": 3374,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_08": {
+   "frame": {
+    "x": 3856,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "cofre_comun_apertura_09": {
+   "frame": {
+    "x": 4338,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 480
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 480
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "cofre_comun_apertura@2x.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 4818,
+   "h": 480
+  },
+  "scale": "2",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pies centrados abajo (pivot 0.5, 1.0)",
+  "fotograma_evento": 5
+ }
+}

@@ -1,0 +1,194 @@
+{
+ "frames": {
+  "efecto_lenguetazo_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_01": {
+   "frame": {
+    "x": 452,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_02": {
+   "frame": {
+    "x": 904,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_03": {
+   "frame": {
+    "x": 1356,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_04": {
+   "frame": {
+    "x": 1808,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_05": {
+   "frame": {
+    "x": 2260,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  },
+  "efecto_lenguetazo_06": {
+   "frame": {
+    "x": 2712,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 450,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.0,
+    "y": 0.5
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "efecto_lenguetazo.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 3162,
+   "h": 130
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pivot (0.0, 0.5)",
+  "fotograma_evento": 3
+ }
+}

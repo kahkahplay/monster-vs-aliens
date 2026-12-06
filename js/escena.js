@@ -37,10 +37,17 @@
     // 0.5.1: también el arte de los objetos que colocan un Monster (Muro de emergencia → Peñascol)
     const MONSTER_ARTE = B.mazo.concat((B.estadoGlobales ? B.estadoGlobales() : []).map(x => ((CF.HABILIDADES_GLOBALES || {})[x.id] || {}).arte).filter(Boolean));
     const necesarias = Object.keys(AN).filter(k => carpeta(k) && (!k.startsWith('monster_') || MONSTER_ARTE.some(id => k.startsWith('monster_' + id + '_')))
-      && (!k.startsWith('alien_') || !bases || bases.some(b => k.startsWith(b + '_') && /^(andar|reposo|ataque|golpe|muerte|sombra|salto|explosion)$/.test(k.slice(b.length + 1)))));
-    const EFECTOS_05 = ['efecto_baba', 'efecto_cura_zona', 'efecto_pinchos', 'efecto_chicle_charco'];
+      && (!k.startsWith('alien_') || !bases || bases.some(b => k.startsWith(b + '_') && /^(andar|reposo|ataque|golpe|muerte|sombra|salto|explosion|rearmarse|marcar|escudo|lanzar)$/.test(k.slice(b.length + 1)))));
+    // 0.7 · efectos de casilla de Camachin (atlas @1x, 12 fps); los «_BUCLE» se repiten mientras dura el efecto
+    const EFECTOS_07 = ['efecto_casilla_llamas', 'efecto_charco_toxico', 'efecto_claro_luz', 'efecto_cortina_humo', 'efecto_lenguetazo', 'efecto_muro_obsidiana', 'efecto_muro_obsidiana_aparecer', 'efecto_muro_obsidiana_romper'];
+    const BUCLE_07 = ['efecto_casilla_llamas', 'efecto_charco_toxico', 'efecto_claro_luz', 'efecto_cortina_humo', 'efecto_muro_obsidiana'];
+    const EFECTOS_05 = ['efecto_baba', 'efecto_cura_zona', 'efecto_pinchos', 'efecto_chicle_charco', 'efecto_area_titanor'];
     const GLOB = (B.estadoGlobales ? B.estadoGlobales() : []).map(x => x.id);
     const dpDe = k => (AN[k] && AN[k].dp) || 128;
+    let CLIMA = B.clima && CF.CLIMAS ? CF.CLIMAS[B.clima] : null, VIS = CLIMA && CLIMA.efectos ? CLIMA.efectos.vision : undefined;   // 0.6 · clima del nivel (0.8: puede cambiarlo el Titán Tormenta)
+    // 0.8 · evento Monster infinito: el jefe de la semana (Titán Tormenta) invoca climas en mitad de la batalla → se precarga su arte
+    const JEFE_EV = B.nivel && B.nivel.jefeEvento ? (CF.ALIENS[B.nivel.jefeEvento] || {}) : {}, CLIMAS_TITAN = (JEFE_EV.titan && JEFE_EV.titan.climas) || [];
+    const A08 = g.MVA_ARTE08 || { efectos: {}, proyectiles: [] }, EFECTOS_08 = ['efecto_marca_dron', 'efecto_apagon_chispa'];
     const escala = () => 1 / res;   // 1 dp = 1 px del mundo (1920×1080); la casilla mide 150×130
     const UI = g.MVA_UI || { layouts: {}, nueve: {} }, HUDL = {}; for (const e of ((UI.layouts.hud || {}).elementos || [])) HUDL[e.id] = e;
     const uiRes = pantallaGrande ? 2 : 1, uiSuf = uiRes === 2 ? '@2x' : '';
@@ -56,6 +63,7 @@
         const L = this.load;
         L.on('loaderror', f => faltan.add(f.key));
         L.image('fondo', op.fondo || 'img/fondos/fondo_mundo' + ((op.batalla && op.batalla.nivel && op.batalla.nivel.mundo) || 1) + '.jpg');
+        this._fondoArchivo = op.fondo || 'img/fondos/fondo_mundo' + ((op.batalla && op.batalla.nivel && op.batalla.nivel.mundo) || 1) + '.jpg';
         for (const n of ['icono_energia', 'icono_fragmento']) L.image(n, 'img/iconos/' + n + '@2x.png');
         for (const tipo of Object.keys(CF.TIPOS)) {
           L.image('icono_tipo_' + tipo, 'img/iconos/icono_tipo_' + tipo + '.png');
@@ -75,7 +83,17 @@
         for (const k of necesarias) { const c = carpeta(k); L.atlas(k, 'img/' + c + '/' + k + suf + '.png', 'img/' + c + '/' + k + suf + '.json'); }
         for (const t of Object.keys(CF.TIPOS)) L.spritesheet('efecto_' + t, 'img/efectos/1x/efecto_' + t + '.png', { frameWidth: 128, frameHeight: 128 });
         for (const id of GLOB) L.image('hab_' + id, 'img/iconos/hab_' + id + '.png');
+        if (CLIMA || CLIMAS_TITAN.length) {   // 0.7 · arte de clima de Camachin (img/efectos, @1x); si falta, se usan las texturas generadas
+          for (const k of ['efecto_lluvia_gota', 'efecto_niebla_banco', 'efecto_niebla_jiron', 'efecto_ceniza_copo', 'efecto_ceniza_brasa', 'efecto_ceniza_velo']) L.image(k, 'img/efectos/' + k + '.png');
+          for (const k of EFECTOS_CLIMA) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');
+          for (const k of ['efecto_apagon_oscuridad', 'efecto_apagon_luz']) L.image(k, 'img/efectos/' + k + '.png');   // 0.8 · apagón
+        }
+        for (const id of CLIMAS_TITAN) if (CF.CLIMAS[id]) L.image('icono_clima_' + id, 'img/iconos/' + (CF.CLIMAS[id].icono || 'clima_' + id) + (uiSuf ? uiSuf : '') + '.png');   // 0.8
+        for (const k of EFECTOS_08) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');   // 0.8 · Dron Vigía y apagón
+        for (const k of A08.proyectiles || []) L.image(k, 'img/proyectiles/' + k + '.png');   // 0.8 · coche del Mecha Chatarrero e imán de Tuerca
+        if (CLIMA) L.image('icono_clima', 'img/iconos/' + (CLIMA.icono || 'clima_' + B.clima) + (uiSuf ? uiSuf : '') + '.png');   // 0.6
         for (const k of EFECTOS_05) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');   // arte 0.5 (Camachin), solo @1x
+        for (const k of EFECTOS_07) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');
         L.atlas('ui_monster_seleccionado_aura', 'img/ui/ui_monster_seleccionado_aura' + uiSuf + '.png', 'img/ui/ui_monster_seleccionado_aura' + uiSuf + '.json');
         if (bases === null || bases.includes('alien_jefe_agujero')) L.atlas('jefe_agujero_portal', 'img/efectos/jefe_agujero_portal.png', 'img/efectos/jefe_agujero_portal.json');
       }
@@ -93,6 +111,9 @@
         }
         if (this.textures.exists('jefe_agujero_portal') && !this.anims.exists('jefe_agujero_portal')) this.anims.create({ key: 'jefe_agujero_portal', frames: this.textures.get('jefe_agujero_portal').getFrameNames().sort().map(frame => ({ key: 'jefe_agujero_portal', frame })), frameRate: 12, repeat: 0 });
         for (const t of Object.keys(CF.TIPOS)) if (this.textures.exists('efecto_' + t)) this.anims.create({ key: 'efecto_' + t, frames: this.anims.generateFrameNumbers('efecto_' + t), frameRate: A.fps, repeat: 0 });
+        for (const k of EFECTOS_08) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().filter(f => f !== '__BASE').sort().map(frame => ({ key: k, frame })), frameRate: 12, repeat: (A08.efectos[k] || {}).bucle ? -1 : 0 });
+        if (CLIMAS_TITAN.length) animsClima(this);
+        for (const k of EFECTOS_07) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().filter(f => f !== '__BASE').sort().map(frame => ({ key: k, frame })), frameRate: 12, repeat: BUCLE_07.includes(k) ? -1 : 0 });
         for (const k of EFECTOS_05) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().sort().map(frame => ({ key: k, frame })), frameRate: (AN[k] && AN[k].fps) || 12, repeat: 0 });
         for (const k of ['ui_casilla_libre_anim', 'ui_carta_seleccionada_anim', 'icono_habilidad_cargada', 'ui_monster_seleccionado_aura']) {
           if (!this.textures.exists(k) || this.anims.exists(k)) continue;
@@ -101,9 +122,9 @@
           this.anims.create({ key: k, frames: nombres.map(frame => ({ key: k, frame })), frameRate: 12, repeat: -1 });
         }
         this.add.image(0, 0, 'fondo').setOrigin(0, 0).setDisplaySize(P.ancho, P.alto).setDepth(-10);
-        // 0.5.1 · pantalla completa: el fondo se prolonga en espejo por los lados (y arriba/abajo en pantallas más cuadradas) para que no haya bandas
-        for (const [x, y, fx, fy] of [[-P.ancho, 0, true, false], [P.ancho, 0, true, false], [0, -P.alto, false, true], [0, P.alto, false, true], [-P.ancho, -P.alto, true, true], [P.ancho, -P.alto, true, true], [-P.ancho, P.alto, true, true], [P.ancho, P.alto, true, true]])
-          this.add.image(x, y, 'fondo').setOrigin(0, 0).setDisplaySize(P.ancho, P.alto).setFlip(fx, fy).setDepth(-11);
+        // 0.7 · pantalla completa: fuera del fondo (1920×1080) va un MARCO decorativo (madera morada con remate dorado, colores de los paneles del HUD)
+        // en lugar del fondo en espejo de la 0.5.1 (duplicaba el portal de los aliens y la muralla). Todo queda FUERA del campo: no tapa la rejilla ni el HUD.
+        marcoPantalla(this);
         ajustarCamara(this);
         this.capaCuadro = this.add.graphics().setDepth(1);
         this.fantasma = this.add.image(0, 0, '__DEFAULT').setVisible(false).setAlpha(0.55).setDepth(2).setOrigin(0.5, 1);
@@ -115,7 +136,8 @@
         this.casillasLibres = this.add.graphics().setDepth(1.5);
         this.capaCasillas = this.add.container(0, 0).setDepth(1.6);
         this.casillaObjetivo = this.add.image(0, 0, 'ui_casilla_objetivo').setVisible(false).setDepth(1.7).setOrigin(0, 0).setDisplaySize(Q.ancho, Q.alto);
-        hud(this);
+        hud(this); montarBarraJefe(this);
+        if (CLIMA) montarClima(this);
         this.input.on('pointerdown', (pt, sobre) => {
           if (pausado || terminado || (sobre && sobre.length)) return;
           const c = Math.floor((pt.worldX - Q.x) / Q.ancho), f = Math.floor((pt.worldY - Q.y) / Q.alto);
@@ -145,6 +167,8 @@
         B.paso(Math.min(0.25, dtMs / 1000) * vel);
         for (const e of B.sacarEventos()) evento(this, e);
         sincronizar(this);
+        if (CLIMA) pasoClima(this, Math.min(0.25, dtMs / 1000) * vel);
+        if (B.humo && (B.humo.length || HUMOS.size)) pasoHumo(this);
         pintarHud();
         if (B.estado !== 'jugando' && !terminado) { terminado = true; this.time.delayedCall(B.estado === 'ganada' ? 900 : 1200, () => op.alTerminar && op.alTerminar(B.resumen())); }
       }
@@ -163,11 +187,322 @@
     }
 
 
+    // ---------- 0.7 · marco de los lados (pantallas anchas) y de arriba/abajo (pantallas más cuadradas) ----------
+    function texturaMarco(s) {
+      if (s.textures.exists('kk_marco')) return;
+      const T = 256, c = s.textures.createCanvas('kk_marco', T, T), x = c.getContext();
+      let sem = 7; const az = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+      const tablas = ['#2C1548', '#27123F', '#2F1850', '#291444'];
+      for (let k = 0; k < 4; k++) {   // tablones verticales con veta suave
+        x.fillStyle = tablas[k]; x.fillRect(k * 64, 0, 64, T);
+        for (let v = 0; v < 7; v++) { x.strokeStyle = 'rgba(160,110,220,' + (0.04 + az() * 0.05) + ')'; x.lineWidth = 1 + az() * 1.5; x.beginPath(); const x0 = k * 64 + 6 + az() * 52; x.moveTo(x0, 0);
+          for (let y = 0; y <= T; y += 32) x.lineTo(x0 + Math.sin((y + v * 40) / 37) * 3, y); x.stroke(); }
+        x.fillStyle = '#170A26'; x.fillRect(k * 64, 0, 2, T);   // junta entre tablones
+        x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(k * 64 + 2, 0, 1, T);
+      }
+      for (let n = 0; n < 900; n++) { x.fillStyle = az() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(200,160,255,0.05)'; x.fillRect(az() * T, az() * T, 1 + az() * 2, 1 + az() * 2); }
+      c.refresh();
+    }
+    function marcoPantalla(s) {
+      texturaMarco(s);
+      const W = P.ancho, H = P.alto, E = 760, ORO = 0xF2C230, ORO2 = 0xFFE58A, OSC = 0x1A0A2A;   // E: lo que puede verse fuera del campo (pantallas hasta ~3:1 o 4:3)
+      // 4 tiras solo por fuera del campo (nada se dibuja debajo del fondo: más ligero en móviles y en el navegador sin GPU)
+      for (const [x, y, w, h] of [[-E, -E, W + 2 * E, E], [-E, H, W + 2 * E, E], [-E, 0, E, H], [W, 0, E, H]])
+        s.add.tileSprite(x, y, w, h, 'kk_marco').setOrigin(0, 0).setDepth(-12).setName('marco').setTilePosition(x, y);
+      const gr = s.add.graphics().setDepth(-9).setName('marco_remate');
+      // sombra hacia fuera (el fondo parece hundido dentro del marco)
+      for (let k = 0; k < 10; k++) { gr.fillStyle(OSC, 0.09); gr.fillRect(-26 - k * 6, -26 - k * 6, W + 52 + k * 12, 6); gr.fillRect(-26 - k * 6, H + 20 + k * 6, W + 52 + k * 12, 6); gr.fillRect(-26 - k * 6, -26 - k * 6, 6, H + 52 + k * 12); gr.fillRect(W + 20 + k * 6, -26 - k * 6, 6, H + 52 + k * 12); }
+      // remate dorado (solo por fuera del borde del fondo): línea oscura, oro, brillo y otra línea oscura
+      const banda = (d, g, color, a) => { gr.fillStyle(color, a); gr.fillRect(-d - g, -d - g, W + 2 * (d + g), g); gr.fillRect(-d - g, H + d, W + 2 * (d + g), g); gr.fillRect(-d - g, -d, g, H + 2 * d); gr.fillRect(W + d, -d, g, H + 2 * d); };
+      banda(0, 4, OSC, 1); banda(4, 14, ORO, 1); banda(8, 3, ORO2, 0.85); banda(18, 4, OSC, 1); banda(22, 3, 0x7A4FB0, 0.9);
+      // remaches dorados a lo largo del remate y adornos en las esquinas
+      const remache = (cx, cy, r) => { gr.fillStyle(OSC, 1); gr.fillCircle(cx, cy, r + 3); gr.fillStyle(ORO, 1); gr.fillCircle(cx, cy, r); gr.fillStyle(ORO2, 1); gr.fillCircle(cx - r * 0.3, cy - r * 0.3, r * 0.38); };
+      for (let xx = 120; xx < W - 60; xx += 160) { remache(xx, -48, 7); remache(xx, H + 48, 7); }
+      for (let yy = 100; yy < H - 40; yy += 160) { remache(-48, yy, 7); remache(W + 48, yy, 7); }
+      for (const [cx, cy] of [[-11, -11], [W + 11, -11], [-11, H + 11], [W + 11, H + 11]]) { gr.fillStyle(OSC, 1); gr.fillCircle(cx, cy, 26); gr.fillStyle(ORO, 1); gr.fillCircle(cx, cy, 21); gr.fillStyle(0x7A4FB0, 1); gr.fillCircle(cx, cy, 11); gr.fillStyle(ORO2, 1); gr.fillCircle(cx - 4, cy - 4, 4); }
+      // banda de paneles dorados en el centro de cada lado (como la cabecera del HUD), solo si ese lado se ve
+      const panel = (x0, y0, w, h) => { gr.fillStyle(OSC, 1); gr.fillRoundedRect(x0 - 5, y0 - 5, w + 10, h + 10, 22); gr.fillStyle(ORO, 1); gr.fillRoundedRect(x0, y0, w, h, 18); gr.fillStyle(0x3B1E5A, 1); gr.fillRoundedRect(x0 + 8, y0 + 8, w - 16, h - 16, 12); gr.fillStyle(0x7A4FB0, 0.35); gr.fillRoundedRect(x0 + 8, y0 + 8, w - 16, (h - 16) * 0.4, 12); };
+      panel(-200, H / 2 - 160, 110, 320); panel(W + 90, H / 2 - 160, 110, 320); panel(W / 2 - 220, -200, 440, 110); panel(W / 2 - 220, H + 90, 440, 110);
+      for (const [cx, cy] of [[-145, H / 2], [W + 145, H / 2], [W / 2, -145], [W / 2, H + 145]]) { remache(cx, cy - 0, 12); }
+    }
+
+    // ---------- 0.6 · CLIMA: lluvia (gotas + charcos), niebla (banco a la derecha + jirones) y tormenta (lluvia fuerte, relámpagos y rayos avisados) ----------
+    // Todo se dibuja con texturas generadas aquí (sin arte nuevo). Las capas van por debajo del HUD (prof. 870–899).
+    const CAPA = {};
+    const EFECTOS_CLIMA = ['efecto_lluvia_salpicadura', 'efecto_rayo', 'efecto_rayo_aviso', 'efecto_rayo_impacto', 'efecto_erupcion_aviso', 'efecto_erupcion_meteorito', 'efecto_erupcion_impacto', 'efecto_tormenta_aviso', 'efecto_tormenta_descarga', 'efecto_tormenta_arco'];
+    const hayArte = (s, k) => s.textures.exists(k) && !faltan.has(k);
+    function animsClima(s) {
+      const E7 = Object.assign({}, ((g.MVA_ARTE07 || {}).efectos) || {}, A08.efectos || {});
+      for (const k of EFECTOS_CLIMA) if (hayArte(s, k) && !s.anims.exists(k)) {
+        const nombres = s.textures.get(k).getFrameNames().sort(); if (!nombres.length) continue;
+        s.anims.create({ key: k, frames: nombres.map(frame => ({ key: k, frame })), frameRate: (E7[k] && E7[k].fps) || 12, repeat: E7[k] && E7[k].bucle ? -1 : 0 });
+      }
+    }
+    function texturasClima(s) {
+      if (!s.textures.exists('kk_gota')) { const gr = s.make.graphics({ add: false }); gr.fillStyle(0xCFE8FF, 1).fillRect(0, 0, 3, 34); gr.generateTexture('kk_gota', 3, 34); gr.destroy(); }
+      if (!s.textures.exists('kk_niebla')) { const c = s.textures.createCanvas('kk_niebla', 512, 256), x = c.getContext(), gd = x.createRadialGradient(256, 128, 10, 256, 128, 250);
+        gd.addColorStop(0, 'rgba(235,240,245,0.9)'); gd.addColorStop(0.6, 'rgba(225,232,240,0.45)'); gd.addColorStop(1, 'rgba(220,228,236,0)'); x.save(); x.scale(1, 0.5); x.fillStyle = gd; x.fillRect(0, 0, 512, 512); x.restore(); c.refresh(); }
+      if (!s.textures.exists('kk_niebla_borde')) { const c = s.textures.createCanvas('kk_niebla_borde', 256, 8), x = c.getContext(), gd = x.createLinearGradient(0, 0, 256, 0);
+        gd.addColorStop(0, 'rgba(214,222,230,0)'); gd.addColorStop(1, 'rgba(214,222,230,0.78)'); x.fillStyle = gd; x.fillRect(0, 0, 256, 8); c.refresh(); }
+    }
+    function montarClima(s) {
+      texturasClima(s); animsClima(s);
+      const V = CLIMA.visual || {}, W = P.ancho, Hh = P.alto, cosas = [];
+      if (V.oscuro) cosas.push(CAPA.oscuro = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0x0B1A33, V.oscuro).setOrigin(0, 0).setDepth(870));
+      if (V.lluvia) {
+        const n = V.lluvia;
+        const gota = hayArte(s, 'efecto_lluvia_gota') ? 'efecto_lluvia_gota' : 'kk_gota';
+        CAPA.lluvia = s.add.particles(0, -60, gota, { x: { min: -W * 0.4, max: W * 1.4 }, lifespan: 1100, speedY: { min: 1250, max: 1650 }, speedX: { min: -300, max: -220 }, rotate: 11,
+          scaleY: gota === 'kk_gota' ? { min: 0.7, max: 1.3 } : { min: 0.4, max: 0.75 }, scaleX: gota === 'kk_gota' ? 1 : 0.6, alpha: { start: gota === 'kk_gota' ? 0.55 : 0.7, end: 0.3 }, quantity: Math.max(1, Math.round(2 * n)), frequency: 14 }).setDepth(880);
+        cosas.push(CAPA.lluvia); CAPA.tChapoteo = 0;
+      }
+      if (V.niebla && VIS !== undefined) {
+        const x0 = Q.x + VIS * Q.ancho;
+        CAPA.nieblaBorde = s.add.image(x0 - 220, -Hh, 'kk_niebla_borde').setOrigin(0, 0).setDisplaySize(260, Hh * 3).setDepth(875);
+        const velo = V.ceniza && hayArte(s, 'efecto_ceniza_velo'), banco = velo || hayArte(s, 'efecto_niebla_banco'), jiron = hayArte(s, 'efecto_niebla_jiron') ? 'efecto_niebla_jiron' : 'kk_niebla';
+        CAPA.nieblaMuro = s.add.rectangle(x0 + 39, -Hh, W * 2, Hh * 3, V.ceniza ? 0x8E8780 : 0xD6DEE6, banco ? 0.34 : 0.5).setOrigin(0, 0).setDepth(875);
+        CAPA.jirones = [];
+        if (banco) {   // bancos de niebla de Camachin (tileables en X), uno por fila, que se desplazan despacio
+          CAPA.bancos = [];
+          for (let f = -1; f <= CF.FILAS; f++) { const b = s.add.tileSprite(x0 - 40, Q.y + f * Q.alto - 40, W * 2, 256, velo ? 'efecto_ceniza_velo' : 'efecto_niebla_banco').setOrigin(0, 0).setDepth(875.5).setAlpha(0.75); b.vt = 10 + ((f + 2) * 7) % 12; if (V.ceniza && !velo) b.setTint(0x9A928A); CAPA.bancos.push(b); }
+          cosas.push(...CAPA.bancos);
+        }
+        for (let k = 0; k < 9; k++) { const j = s.add.image(x0 - 300 + (k % 3) * 380 + (k * 97) % 160, Q.y + (k * 137) % (Q.alto * 5), jiron).setDepth(876).setAlpha(0.2 + (k % 3) * 0.06).setScale(1.3 + (k % 4) * 0.25);
+          j.vx = -(14 + (k * 7) % 18); if (V.ceniza) j.setTint(0x8A8480); CAPA.jirones.push(j); }
+        for (let k = 0; k < 4; k++) { const j = s.add.image(Q.x + k * 420, Q.y + 80 + k * 150, jiron).setDepth(874).setAlpha(0.12).setScale(1.6); j.vx = -(8 + k * 3); j.suelto = true; if (V.ceniza) j.setTint(0x8A8480); CAPA.jirones.push(j); }
+        cosas.push(CAPA.nieblaBorde, CAPA.nieblaMuro, ...CAPA.jirones);
+        CAPA.nieblaTxt = s.add.text(x0 + 70, Q.y + Q.alto * 5 + 12, V.ceniza ? 'Ceniza' : 'Niebla', { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '24px', color: '#FFFFFF', stroke: '#3A4654', strokeThickness: 5 }).setDepth(877).setAlpha(0.85);
+        cosas.push(CAPA.nieblaTxt);
+      }
+      if (V.ceniza) {   // 0.7 · copos de ceniza cayendo despacio (provisional, sin arte de Camachin)
+        if (!s.textures.exists('kk_ceniza')) { const gr = s.make.graphics({ add: false }); gr.fillStyle(0xB8B0A8, 1).fillCircle(4, 4, 4); gr.generateTexture('kk_ceniza', 8, 8); gr.destroy(); }
+        const copo = hayArte(s, 'efecto_ceniza_copo') ? 'efecto_ceniza_copo' : 'kk_ceniza';   // copos de Camachin (y alguna brasa, ~1 de cada 6)
+        CAPA.lluvia = s.add.particles(0, -40, copo, { x: { min: -W * 0.2, max: W * 1.2 }, lifespan: 5200, speedY: { min: 160, max: 260 }, speedX: { min: -70, max: -20 }, scale: copo === 'kk_ceniza' ? { min: 0.5, max: 1.3 } : { min: 0.6, max: 1.2 },
+          alpha: { start: 0.8, end: 0.2 }, quantity: 2, frequency: 40 }).setDepth(880);
+        cosas.push(CAPA.lluvia);
+        if (hayArte(s, 'efecto_ceniza_brasa')) { CAPA.brasas = s.add.particles(0, -40, 'efecto_ceniza_brasa', { x: { min: -W * 0.2, max: W * 1.2 }, lifespan: 4600, speedY: { min: 180, max: 280 }, speedX: { min: -80, max: -30 },
+          scale: { min: 0.6, max: 1.1 }, alpha: { start: 1, end: 0.3 }, quantity: 1, frequency: 120 }).setDepth(880.5); cosas.push(CAPA.brasas); }
+      }
+      if (V.apagon) {   // 0.8 · apagón (Camachin): oscuridad sobre el campo y una luz sobre cada Monster
+        CAPA.apagon = hayArte(s, 'efecto_apagon_oscuridad') ? s.add.image(-W, -Hh, 'efecto_apagon_oscuridad').setOrigin(0, 0).setDisplaySize(W * 3, Hh * 3).setDepth(871).setAlpha(0.85)
+          : s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0x05080F, 0.55).setOrigin(0, 0).setDepth(871);
+        cosas.push(CAPA.apagon); CAPA.luces = new Map(); CAPA.tChispa = 1.5;
+      }
+      if (V.meteoros) { CAPA.flash = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0xFF7A30, 0).setOrigin(0, 0).setDepth(895); }
+      if (V.relampagos) { CAPA.flash = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0xFFFFFF, 0).setOrigin(0, 0).setDepth(895); CAPA.tFlash = 4 + Math.random() * 5; }
+      CAPA.todo = cosas; CAPA.marcas = new Map(); CAPA.visible = true;
+      // Ficha del clima en el HUD (abajo a la derecha del campo): icono + nombre; al tocarla recuerda qué hace
+      const yC = Q.y + Q.alto * 5 + 8, xC = P.ancho - 300;
+      CAPA.chip = nueve(s, xC, yC, 270, 64, 'ui_panel_oscuro', 903);
+      const kIc = s.textures.exists('icono_clima_' + B.clima) && !faltan.has('icono_clima_' + B.clima) ? 'icono_clima_' + B.clima : 'icono_clima';
+      const ic = s.textures.exists(kIc) && !faltan.has(kIc) && (kIc !== 'icono_clima' || !CLIMAS_TITAN.length) ? s.add.image(xC + 12, yC + 6, kIc).setOrigin(0, 0).setDisplaySize(52, 52).setDepth(904) : null;
+      CAPA.chipTxt = s.add.text(xC + 74, yC + 32, CLIMA.nombre, { fontFamily: FUENTE_T, fontSize: '30px', color: CLIMA.color || '#FFF6E5', stroke: '#1A0A2A', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(904);
+      const zona = s.add.zone(xC, yC, 270, 64).setOrigin(0, 0).setDepth(905).setInteractive({ useHandCursor: true });
+      zona.on('pointerdown', () => { const l = CF.textosClima ? CF.textosClima(B.clima) : []; avisoClima(s, CLIMA.nombre + (B.climaActivo() ? '' : ' (despejado)'), l.join('\n'), 3200); });
+      CAPA.chipIcono = ic; CAPA.zona = zona;
+      // Aviso al empezar (también hay diálogo antes de la batalla): nombre y efectos
+      avisoClima(s, CLIMA.nombre, (CF.textosClima ? CF.textosClima(B.clima) : []).join('\n'), 3600);
+    }
+    // 0.8 · el Titán Tormenta cambia el clima en mitad de la batalla (o lo quita al morir): se desmonta todo y se monta el nuevo
+    function cambiarClimaVisual(s, id) {
+      const todo = new Set([...(CAPA.todo || []), ...(CAPA.jirones || []), ...(CAPA.bancos || []), CAPA.chip, CAPA.chipTxt, CAPA.chipIcono, CAPA.zona, CAPA.flash, CAPA.nieblaBorde, CAPA.nieblaMuro, CAPA.nieblaTxt, CAPA.oscuro, CAPA.lluvia, CAPA.brasas, CAPA.apagon]);
+      if (CAPA.marcas) for (const m of CAPA.marcas.values()) m.forEach(x => todo.add(x));
+      if (CAPA.luces) for (const l of CAPA.luces.values()) todo.add(l);
+      for (const o of todo) if (o && o.scene && o.destroy) { s.tweens.killTweensOf(o); o.destroy(); }
+      for (const k of Object.keys(CAPA)) delete CAPA[k];
+      CLIMA = id && CF.CLIMAS[id] ? CF.CLIMAS[id] : null; VIS = CLIMA && CLIMA.efectos ? CLIMA.efectos.vision : undefined;
+      for (const o of sprites.values()) if (o.tipo === 'alien' && o.sp && o.sp.scene) { o.sp.setAlpha(o.alfa || 1); o.enNiebla = false; }
+      if (CLIMA) montarClima(s); else aviso(s, '¡Se despeja!', col('interfaz', 'texto_claro', '#FFF6E5'), 1400);
+    }
+    // Rótulo de clima (más pequeño que el aviso grande, para que quepan los efectos)
+    function avisoClima(s, titulo, texto, ms) {
+      if (s.avisoClima) s.avisoClima.forEach(o => o.destroy());
+      const y = Q.y + 40, t1 = s.add.text(P.ancho / 2, y, titulo, { fontFamily: FUENTE_T, fontSize: '56px', color: CLIMA.color || '#FFF6E5', stroke: '#1A0A2A', strokeThickness: 10 }).setOrigin(0.5, 0).setDepth(4990);
+      const t2 = s.add.text(P.ancho / 2, y + 74, texto, { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '26px', color: '#FFF6E5', stroke: '#1A0A2A', strokeThickness: 6, align: 'center', wordWrap: { width: 1250 } }).setOrigin(0.5, 0).setDepth(4990);
+      const fondo = s.add.rectangle(P.ancho / 2, y - 14, Math.max(t1.width, t2.width) + 80, t1.height + t2.height + 60, 0x1A0A2A, 0.72).setOrigin(0.5, 0).setDepth(4989);
+      s.avisoClima = [fondo, t1, t2];
+      s.tweens.add({ targets: s.avisoClima, alpha: 0, delay: ms, duration: 500, onComplete: () => { (s.avisoClima || []).forEach(o => o.destroy()); s.avisoClima = null; } });
+    }
+    function verCapas(s, si) {
+      if (CAPA.visible === si) return; CAPA.visible = si;
+      for (const o of CAPA.todo || []) { if (!o) continue; const a0 = o === CAPA.oscuro ? (CLIMA.visual || {}).oscuro : o.alpha0 !== undefined ? o.alpha0 : (o.alpha0 = o.alpha);
+        if (o === CAPA.lluvia) { if (si) o.start(); else o.stop(); continue; } s.tweens.add({ targets: o, alpha: si ? a0 : 0, duration: 600 }); }
+      for (const m of CAPA.marcas.values()) m.forEach(x => x.destroy()); CAPA.marcas.clear();
+    }
+    function pasoClima(s, dt) {
+      if (!dt) return; const activo = B.climaActivo(); verCapas(s, activo); if (!activo) return;
+      const V = CLIMA.visual || {};
+      if (CAPA.bancos) for (const b of CAPA.bancos) b.tilePositionX += b.vt * dt;
+      if (CAPA.jirones) for (const j of CAPA.jirones) { j.x += j.vx * dt; const x0 = Q.x + VIS * Q.ancho; if (j.x < (j.suelto ? Q.x - 400 : x0 - 380)) j.x = j.suelto ? P.ancho + 300 : P.ancho + 200; }
+      if (V.lluvia) { CAPA.tChapoteo -= dt; if (CAPA.tChapoteo <= 0) { CAPA.tChapoteo = 0.09 / V.lluvia;   // charcos: ondas que salen al caer las gotas en el campo
+        const x = Q.x + Math.random() * Q.ancho * CF.COLUMNAS, y = Q.y + Math.random() * Q.alto * CF.FILAS;
+        if (s.anims.exists('efecto_lluvia_salpicadura')) { const c = s.add.sprite(x, y, 'efecto_lluvia_salpicadura').setOrigin(0.5, 1).setDepth(3).setAlpha(0.85).setScale(0.8); c.play('efecto_lluvia_salpicadura'); c.once('animationcomplete', () => c.destroy()); }
+        else { const c = s.add.ellipse(x, y, 10, 4).setStrokeStyle(2, 0xDDEEFF, 0.6).setDepth(3); s.tweens.add({ targets: c, scaleX: 3.2, scaleY: 3.2, alpha: 0, duration: 520, onComplete: () => c.destroy() }); } } }
+      if (CAPA.luces) {   // 0.8 · apagón: luz sobre cada Monster y alguna chispa suelta
+        for (const [uid, l] of CAPA.luces) if (!sprites.has(uid)) { l.destroy(); CAPA.luces.delete(uid); }
+        if (hayArte(s, 'efecto_apagon_luz')) for (const m of B.monster) { const o = sprites.get(m.uid); if (!o || CAPA.luces.has(m.uid)) continue;
+          CAPA.luces.set(m.uid, s.add.image(o.sp.x, o.sp.y - 50, 'efecto_apagon_luz').setDepth(872).setScale(1.3).setAlpha(0.7).setBlendMode(g.Phaser.BlendModes.ADD)); }
+        CAPA.tChispa -= dt; if (CAPA.tChispa <= 0 && s.anims.exists('efecto_apagon_chispa')) { CAPA.tChispa = 1.2 + Math.random() * 2;
+          const c = s.add.sprite(Q.x + Math.random() * Q.ancho * CF.COLUMNAS, Q.y + Math.random() * Q.alto * CF.FILAS, 'efecto_apagon_chispa').setDepth(873); c.play('efecto_apagon_chispa'); c.once('animationcomplete', () => c.destroy()); }
+      }
+      if (CAPA.flash) { CAPA.tFlash -= dt; if (CAPA.tFlash <= 0) { CAPA.tFlash = 5 + Math.random() * 7; relampago(s, 0.28); } }
+    }
+    function relampago(s, a) { if (!CAPA.flash) return; CAPA.flash.setAlpha(a); s.tweens.add({ targets: CAPA.flash, alpha: 0, duration: 260 }); }
+    // 0.7 · casillas en llamas, charcos tóxicos, claro de luz, muro de obsidiana, lengüetazo y cortina de humo: arte de Camachin (atlas de mundo6/7 efectos).
+    // Si faltara el atlas (no debería), se dibujan con formas simples como antes.
+    const FUEGOS = new Map(), HUMOS = new Map();
+    const hay07 = (s, k) => s.anims.exists(k);
+    // casilla estándar de Camachin: 150×130 dp → tamaño de la casilla del campo
+    const fx07 = (s, k, x, y, wdp, hdp, prof, ox = 0.5, oy = 1) => { const e = s.add.sprite(x, y, k).setOrigin(ox, oy).setDepth(prof); e.setDisplaySize(Q.ancho * wdp / 150, Q.alto * hdp / 130); e.name = k; e.play(k); return e; };
+    const fuera = (s, objs, ms) => objs.forEach(x => { s.tweens.killTweensOf(x); s.tweens.add({ targets: x, alpha: 0, duration: ms, onComplete: () => x.destroy() }); });
+    function pasoHumo(s) {
+      const filas = B.humo || []; for (const [f, r] of HUMOS) if (!filas.includes(f)) { HUMOS.delete(f); fuera(s, r, 400); }
+      for (const f of filas) if (!HUMOS.has(f)) {
+        let r;
+        if (hay07(s, 'efecto_cortina_humo')) { r = []; const suelo = Q.y + (f + 1) * Q.alto; for (let c = 0; c < CF.COLUMNAS; c += 2) r.push(fx07(s, 'efecto_cortina_humo', Q.x + (c + 1) * Q.ancho, suelo, 300, 220, 877).setAlpha(0)); }
+        else r = [s.add.rectangle(Q.x, Q.y + f * Q.alto, Q.ancho * CF.COLUMNAS, Q.alto, 0x5A5450, 0).setOrigin(0, 0).setDepth(877)];
+        s.tweens.add({ targets: r, alpha: r[0].type === 'Rectangle' ? 0.32 : 0.9, duration: 400 }); HUMOS.set(f, r); }
+    }
+    function eventos07(s, e) {
+      const cx = c => Q.x + (c + 0.5) * Q.ancho, cy = f => Q.y + (f + 0.5) * Q.alto, suelo = f => Q.y + (f + 1) * Q.alto;
+      if (e.tipo === 'fuego') { const k = e.fila + '_' + e.col; if (FUEGOS.has(k)) return;
+        if (hay07(s, 'efecto_casilla_llamas')) { FUEGOS.set(k, [fx07(s, 'efecto_casilla_llamas', cx(e.col), suelo(e.fila), 150, 130, 1.5)]); return; }
+        const base = s.add.ellipse(cx(e.col), cy(e.fila) + Q.alto * 0.28, Q.ancho * 0.85, Q.alto * 0.34, 0xFF5A1E, 0.42).setDepth(1.4).setStrokeStyle(4, 0xFFB040, 0.8);
+        s.tweens.add({ targets: base, alpha: 0.55, duration: 260, yoyo: true, repeat: -1 }); FUEGOS.set(k, [base]); }
+      else if (e.tipo === 'fuego_fin') { const k = e.fila + '_' + e.col, o = FUEGOS.get(k); if (!o) return; FUEGOS.delete(k);
+        if (e.apagado) { const v = s.add.circle(o[0].x, o[0].y - 40, 30, 0xDDEEFF, 0.6).setDepth(860); s.tweens.add({ targets: v, y: v.y - 60, alpha: 0, scale: 1.8, duration: 600, onComplete: () => v.destroy() }); }
+        fuera(s, o, 250); }
+      else if (e.tipo === 'charco_toxico') { const c0 = Math.max(0, e.c0), c1 = Math.min(CF.COLUMNAS - 1, e.c1), r = [];
+        if (hay07(s, 'efecto_charco_toxico')) for (let c = c0; c <= c1; c++) r.push(fx07(s, 'efecto_charco_toxico', cx(c), suelo(e.fila), 150, 130, 1.3));
+        else r.push(s.add.ellipse((cx(c0) + cx(c1)) / 2, cy(e.fila) + Q.alto * 0.3, (c1 - c0 + 1) * Q.ancho * 0.95, Q.alto * 0.38, 0x8A3FB0, 0.45).setDepth(1.3));
+        s.time.delayedCall(Math.max(0, (e.duracion || 7) * 1000 - 600), () => fuera(s, r, 600)); }
+      else if (e.tipo === 'hab_luz') { const rad = e.radio || 1, r = [];
+        if (hay07(s, 'efecto_claro_luz')) { for (let f = e.fila - rad; f <= e.fila + rad; f++) for (let c = e.col - rad; c <= e.col + rad; c++) if (f >= 0 && f < CF.FILAS && c >= 0 && c < CF.COLUMNAS) r.push(fx07(s, 'efecto_claro_luz', cx(c), suelo(f), 150, 260, 878).setAlpha(0.8)); }
+        else r.push(s.add.rectangle(cx(e.col), cy(e.fila), (2 * rad + 1) * Q.ancho, (2 * rad + 1) * Q.alto, 0xFFF1A0, 0.22).setDepth(878));
+        s.time.delayedCall(Math.max(0, (e.duracion || 12) * 1000 - 700), () => fuera(s, r, 700)); }
+      else if (e.tipo === 'muro_obsidiana') { const c = Math.min(CF.COLUMNAS - 1, e.col + 1), dur = (e.duracion || 4) * 1000;
+        if (hay07(s, 'efecto_muro_obsidiana_aparecer')) {
+          const w = fx07(s, 'efecto_muro_obsidiana_aparecer', cx(c), suelo(e.fila), 150, 130, 840 + e.fila);
+          w.once('animationcomplete', () => { if (w.active && hay07(s, 'efecto_muro_obsidiana')) w.play('efecto_muro_obsidiana'); });
+          s.time.delayedCall(Math.max(0, dur - 400), () => { if (!w.active) return; if (hay07(s, 'efecto_muro_obsidiana_romper')) { w.play('efecto_muro_obsidiana_romper'); w.once('animationcomplete', () => w.destroy()); } else w.destroy(); });
+          return; }
+        const w = s.add.rectangle(Q.x + (e.col + 1) * Q.ancho + 18, cy(e.fila), 34, Q.alto * 0.95, 0x1E1428, 0.95).setDepth(840);
+        s.tweens.add({ targets: w, alpha: 0, delay: Math.max(0, dur - 300), duration: 300, onComplete: () => w.destroy() }); }
+      else if (e.tipo === 'hab_lengua') { const m = sprites.get(e.uid), a = e.objetivo && sprites.get(e.objetivo); if (!m || !a) return;
+        const x0 = m.sp.x + 30, y0 = m.sp.y - Q.alto * 0.45, dx = Math.max(Q.ancho * 0.5, (e.de !== undefined ? xPx(e.de) : a.sp.x) - x0);
+        if (hay07(s, 'efecto_lenguetazo')) { const t = fx07(s, 'efecto_lenguetazo', x0, y0, 450, 130, 860, 0, 0.5); t.displayWidth = Math.min(dx, Q.ancho * 3 * 1.05) || dx; t.once('animationcomplete', () => t.destroy()); return; }
+        const gr = s.add.graphics().setDepth(860); gr.lineStyle(14, 0xFF6FA0, 1).lineBetween(x0, y0, x0 + dx, y0); s.tweens.add({ targets: gr, alpha: 0, duration: 300, onComplete: () => gr.destroy() }); }
+      else if (e.tipo === 'parte') { s.cameras.main.shake(400, 0.01); aviso(s, '¡El jefe se parte en dos!', col('interfaz', 'peligro', '#E5384A'), 1800); }
+    }
+    // 0.8 · Reina Enjambre, Titán Tormenta, Chatarrín, Dron Vigía, Mecha Chatarrero e imán de Tuerca (arte de Camachin)
+    const MARCAS = new Map();
+    function eventos08(s, e) {
+      const o = e.uid !== undefined ? sprites.get(e.uid) : null, cx = c => Q.x + (c + 0.5) * Q.ancho, suelo = f => Q.y + (f + 1) * Q.alto;
+      const rotulo = (sp, txt, color) => { if (!sp) return; const t = s.add.text(sp.x, sp.y - 150, txt, { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '26px', color, stroke: '#1A0A2A', strokeThickness: 6 }).setOrigin(0.5).setDepth(880); s.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() }); };
+      if (e.tipo === 'clima_cambia') cambiarClimaVisual(s, e.id);
+      else if (e.tipo === 'pone_huevo' || e.tipo === 'lanza') { if (o) anim(o, e.anim); }
+      else if (e.tipo === 'invoca_clima') { if (o) anim(o, e.anim); const c = CF.CLIMAS[e.clima]; aviso(s, '¡El Titán invoca ' + ((c && c.nombre) || 'una tormenta').toLowerCase() + '!', col('interfaz', 'peligro', '#E5384A'), 1600); }
+      else if (e.tipo === 'abdomen') { if (o && e.abierto) rotulo(o.sp, '¡Abdomen abierto!', '#7CFF4F'); }
+      else if (e.tipo === 'inmune') { if (o && s.time.now - (o.tInmune || 0) > 700) { o.tInmune = s.time.now; rotulo(o.sp, 'Inmune', '#C9D3DC'); } }
+      else if (e.tipo === 'rearma') { if (o) { anim(o, 'rearmarse'); o.ocupado = true; rotulo(o.sp, '¡Se rearma!', '#F2C230'); } }
+      else if (e.tipo === 'rearmado') { if (o) { o.ocupado = false; volverABase(o); } }
+      else if (e.tipo === 'rayo_titan') { const x = cx(e.col), y = suelo(e.fila) - 10;
+        if (s.anims.exists('efecto_rayo')) { const r = s.add.sprite(x, y, 'efecto_rayo').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, (y + 40) / 640)); r.play('efecto_rayo'); r.once('animationcomplete', () => r.destroy()); }
+        else { const gr = s.add.graphics().setDepth(886); gr.lineStyle(8, 0xFFF3A0, 1).lineBetween(x + 40, -40, x, y); s.tweens.add({ targets: gr, alpha: 0, duration: 320, onComplete: () => gr.destroy() }); }
+        efecto(s, 'electrico', x, y - 50, 1.2); s.cameras.main.shake(120, 0.004); }
+      else if (e.tipo === 'marca') { if (!o) return; if (MARCAS.has(e.uid)) MARCAS.get(e.uid).destroy();
+        const mk = s.anims.exists('efecto_marca_dron') ? s.add.sprite(o.sp.x, o.sp.y - 60, 'efecto_marca_dron').setDepth(o.sp.depth + 1).play('efecto_marca_dron')
+          : s.add.circle(o.sp.x, o.sp.y - 60, 50).setStrokeStyle(5, 0xFF3040, 0.9).setDepth(o.sp.depth + 1);
+        MARCAS.set(e.uid, mk); }
+      else if (e.tipo === 'marca_fin') { if (MARCAS.has(e.uid)) { MARCAS.get(e.uid).destroy(); MARCAS.delete(e.uid); } }
+      else if (e.tipo === 'escudo_frontal') { if (o) { o.estado = null; if (!e.activo) { o.ocupado = false; volverABase(o); } if (e.iman) rotulo(o.sp, '¡Escudo fuera!', '#5AD2FF'); } }
+      else if (e.tipo === 'coche') { const x = cx(e.col), y = suelo(e.fila) - 30; efecto(s, 'fuego', x, y - 20, 1.4); s.cameras.main.shake(160, 0.006); if (op.vibrar) op.vibrar(40); }
+      else if (e.tipo === 'hab_iman') { if (!o) return;
+        const im = s.textures.exists('proyectil_iman') ? s.add.image(o.sp.x, o.sp.y - 70, 'proyectil_iman').setDepth(860) : s.add.circle(o.sp.x, o.sp.y - 70, 40, 0xC0C8D8, 0.8).setDepth(860);
+        s.tweens.add({ targets: im, scale: 1.8, alpha: 0, duration: 650, onComplete: () => im.destroy() });
+        const r = s.add.rectangle(Q.x, Q.y + e.fila * Q.alto, Q.ancho * CF.COLUMNAS, Q.alto, 0x5AD2FF, 0.25).setOrigin(0, 0).setDepth(1.4); s.tweens.add({ targets: r, alpha: 0, duration: 600, onComplete: () => r.destroy() }); }
+      if (e.tipo === 'lanza') {   // coche que vuela en parábola desde el Mecha hasta la casilla (cae justo al «coche» de la lógica)
+        const ret = (CF.retrasoEvento ? CF.retrasoEvento(archivoAlien('jefe_chatarra') + '_lanzar') : 0.4) || 0.4, x0 = xPx(e.x), y0 = suelo(e.filaDe) - 170, x1 = cx(e.col), y1 = suelo(e.fila) - 40;
+        s.time.delayedCall(ret * 1000, () => { const c = s.textures.exists('proyectil_coche') ? s.add.image(x0, y0, 'proyectil_coche').setDepth(870) : s.add.rectangle(x0, y0, 90, 50, 0x8A8A8A).setDepth(870);
+          const t = { k: 0 }; s.tweens.add({ targets: t, k: 1, duration: (e.vuelo || 0.7) * 1000, onUpdate: () => { c.x = x0 + (x1 - x0) * t.k; c.y = y0 + (y1 - y0) * t.k - Math.sin(Math.PI * t.k) * 220; c.angle = -360 * t.k; }, onComplete: () => c.destroy() }); });
+      }
+    }
+    function eventoClima(s, e) {
+      if (e.tipo === 'rayo_aviso') {   // casilla marcada: círculo amarillo que parpadea + rayo pequeño
+        const cx = Q.x + (e.col + 0.5) * Q.ancho, cy = Q.y + (e.fila + 0.5) * Q.alto, k = e.fila + '_' + e.col;
+        if (CAPA.marcas.has(k)) CAPA.marcas.get(k).forEach(x => x.destroy());
+        if ((CLIMA.visual || {}).electrica && s.anims.exists('efecto_tormenta_aviso')) {   // 0.8 · tormenta eléctrica de Camachin
+          const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_tormenta_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_tormenta_aviso', repeat: -1 });
+          CAPA.marcas.set(k, [a]);
+        } else if ((CLIMA.visual || {}).meteoros && s.anims.exists('efecto_erupcion_aviso')) {   // 0.7 · erupción de Camachin: aviso en bucle sobre la casilla
+          const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_erupcion_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_erupcion_aviso', repeat: -1 });
+          CAPA.marcas.set(k, [a]);
+        } else if (s.anims.exists('efecto_rayo_aviso')) {   // 0.7: aviso de Camachin sobre la casilla (150×130, en bucle)
+          const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_rayo_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play('efecto_rayo_aviso');
+          if ((CLIMA.visual || {}).meteoros) a.setTint(0xFF7A30);   // erupción sin arte: el aviso del rayo, en naranja
+          CAPA.marcas.set(k, [a]);
+        } else {
+          const c = s.add.ellipse(cx, cy + 22, Q.ancho * 0.95, Q.alto * 0.6, 0xF2C230, 0.28).setStrokeStyle(5, 0xFFE066, 0.95).setDepth(4);
+          const t = s.add.text(cx, cy - 10, '⚡', { fontSize: '54px' }).setOrigin(0.5).setDepth(885);
+          s.tweens.add({ targets: [c, t], alpha: 0.35, duration: 180, yoyo: true, repeat: -1 });
+          CAPA.marcas.set(k, [c, t]);
+        }
+      } else if (e.tipo === 'rayo' || e.tipo === 'rayo_fin') {
+        const k = e.fila + '_' + e.col; if (CAPA.marcas.has(k)) { CAPA.marcas.get(k).forEach(x => x.destroy()); CAPA.marcas.delete(k); }
+        if (e.tipo === 'rayo_fin') return;
+        const x = Q.x + (e.col + 0.5) * Q.ancho, y = Q.y + (e.fila + 0.85) * Q.alto;
+        if ((CLIMA.visual || {}).electrica && s.anims.exists('efecto_tormenta_descarga')) {   // 0.8 · descarga de Camachin (160×640, pies abajo)
+          const r = s.add.sprite(x, y + 10, 'efecto_tormenta_descarga').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, (y + 40) / 640)); r.play('efecto_tormenta_descarga'); r.once('animationcomplete', () => r.destroy());
+          relampago(s, 0.45); s.cameras.main.shake(140, 0.004); if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40);
+          return;
+        }
+        if ((CLIMA.visual || {}).meteoros && s.anims.exists('efecto_erupcion_meteorito')) {   // 0.7 · meteorito de Camachin (daño en el fotograma 5) e impacto
+          const r = s.add.sprite(x, y + 10, 'efecto_erupcion_meteorito').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, (y + 40) / 640)); r.play('efecto_erupcion_meteorito'); r.once('animationcomplete', () => r.destroy());
+          s.time.delayedCall(5 / 12 * 1000, () => {
+            if (s.anims.exists('efecto_erupcion_impacto')) { const im = s.add.sprite(x, y + 10, 'efecto_erupcion_impacto').setOrigin(0.5, 1).setDepth(887).setScale(1.3); im.play('efecto_erupcion_impacto'); im.once('animationcomplete', () => im.destroy()); }
+            relampago(s, 0.3); s.cameras.main.shake(180, 0.006); if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40); });
+          return;
+        }
+        if ((CLIMA.visual || {}).meteoros) {   // 0.7 · erupción: meteorito que cae en diagonal (provisional, dibujado en código) + impacto del rayo en naranja
+          const m = s.add.container(x + 420, -120).setDepth(886), estela = s.add.ellipse(60, -40, 150, 46, 0xFFB040, 0.5).setAngle(-34), roca = s.add.circle(0, 0, 34, 0x5A2A18).setStrokeStyle(8, 0xFF7A30, 1);
+          m.add([estela, roca]);
+          s.tweens.add({ targets: m, x, y: y - 20, duration: 360, ease: 'Quad.easeIn', onComplete: () => { m.destroy();
+            if (s.anims.exists('efecto_rayo_impacto')) { const im = s.add.sprite(x, y + 10, 'efecto_rayo_impacto').setOrigin(0.5, 1).setDepth(887).setScale(1.4).setTint(0xFF7A30); im.play('efecto_rayo_impacto'); im.once('animationcomplete', () => im.destroy()); }
+            const ch = s.add.circle(x, y - 10, 80, 0xFF9A40, 0.7).setDepth(885); s.tweens.add({ targets: ch, scale: 1.8, alpha: 0, duration: 420, onComplete: () => ch.destroy() });
+            efecto(s, 'fuego', x, y - 50, 1.3); relampago(s, 0.3); s.cameras.main.shake(180, 0.006);
+            if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40); } });
+          return;
+        }
+        if (s.anims.exists('efecto_rayo')) {   // 0.7: rayo e impacto de Camachin (pivot abajo, 160×640)
+          const r = s.add.sprite(x, y + 10, 'efecto_rayo').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, (y + 40) / 640)); r.play('efecto_rayo'); r.once('animationcomplete', () => r.destroy());
+          if (s.anims.exists('efecto_rayo_impacto')) { const im = s.add.sprite(x, y + 10, 'efecto_rayo_impacto').setOrigin(0.5, 1).setDepth(887).setScale(1.3); im.play('efecto_rayo_impacto'); im.once('animationcomplete', () => im.destroy()); }
+          relampago(s, 0.42); s.cameras.main.shake(140, 0.004);
+          if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40);
+          return;
+        }
+        const gr = s.add.graphics().setDepth(886);
+        const puntos = [[x + 60, -40]]; for (let i = 1; i < 8; i++) puntos.push([x + (Math.random() - 0.5) * 90 + 60 * (1 - i / 8), -40 + (y + 40) * i / 8]); puntos.push([x, y]);
+        for (const [ancho, color] of [[16, 0xFFF3A0], [6, 0xFFFFFF]]) { gr.lineStyle(ancho, color, 1); gr.beginPath(); gr.moveTo(puntos[0][0], puntos[0][1]); for (const p of puntos.slice(1)) gr.lineTo(p[0], p[1]); gr.strokePath(); }
+        s.tweens.add({ targets: gr, alpha: 0, duration: 320, onComplete: () => gr.destroy() });
+        const ch = s.add.circle(x, y - 10, 70, 0xFFF3A0, 0.7).setDepth(885); s.tweens.add({ targets: ch, scale: 1.8, alpha: 0, duration: 380, onComplete: () => ch.destroy() });
+        efecto(s, 'electrico', x, y - 50, 1.3); relampago(s, 0.42); s.cameras.main.shake(140, 0.004);
+        if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40);
+      } else if (e.tipo === 'rayo_arco') {   // 0.8 · el rayo salta de un alien de metal a la fila (arco de Camachin, 300×130)
+        const x = typeof e.x === 'number' ? xPx(e.x) : Q.x + ((e.col || 0) + 0.5) * Q.ancho, y = Q.y + (e.fila + 1) * Q.alto;
+        if (s.anims.exists('efecto_tormenta_arco')) { const a = s.add.sprite(x, y, 'efecto_tormenta_arco').setOrigin(0.5, 1).setDepth(886).setDisplaySize(Q.ancho * 2, Q.alto); a.play('efecto_tormenta_arco'); a.once('animationcomplete', () => a.destroy()); }
+        else { const gr = s.add.graphics().setDepth(886); gr.lineStyle(5, 0xBFE8FF, 1).lineBetween(x - Q.ancho, y - 60, x + Q.ancho, y - 50); s.tweens.add({ targets: gr, alpha: 0, duration: 300, onComplete: () => gr.destroy() }); }
+      } else if (e.tipo === 'rayo_carga') { const o = sprites.get(e.uid); if (o) { const fl = s.add.circle(o.sp.x, o.sp.y - 60, 60, 0xF2C230, 0.5).setDepth(850); s.tweens.add({ targets: fl, alpha: 0, scale: 1.5, duration: 500, onComplete: () => fl.destroy() }); } }
+      else if (e.tipo === 'esquiva') { const o = sprites.get(e.uid); if (o) { const t = s.add.text(o.sp.x, o.sp.y - 120, '¡Fallo!', { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '24px', color: '#C9D3DC', stroke: '#1A0A2A', strokeThickness: 5 }).setOrigin(0.5).setDepth(860);
+        s.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 700, onComplete: () => t.destroy() }); s.tweens.add({ targets: o.sp, x: o.sp.x + 18, duration: 90, yoyo: true }); } }
+      else if (e.tipo === 'despeja') { avisoClima(s, '¡Claro de sol!', 'Sin ' + CLIMA.nombre.toLowerCase() + ' durante ' + Math.round(e.duracion || 15) + ' s', 1600); if (CAPA.chipTxt) CAPA.chipTxt.setText(CLIMA.nombre + ' · ☀'); }
+      else if (e.tipo === 'clima_vuelve') { avisoClima(s, CLIMA.nombre, 'Vuelve el clima', 1200); if (CAPA.chipTxt) CAPA.chipTxt.setText(CLIMA.nombre); }
+    }
+
     const vivoM = m => B.monster.includes(m);
     function usarGlobal(s, id) {
       if (pausado || terminado) return;
       const r = B.usarGlobal(id);
-      if (!r.ok) { const t = { enfriamiento: 'Aún se está recargando', agotada: 'Ya la has usado', pasiva: 'Activa toda la partida: dobla las monedas', nadie: 'No hay ningún Monster caído que reanimar' }[r.motivo]; if (t) aviso(s, t, col('interfaz', 'texto_claro', '#FFF6E5'), 900); return; }
+      if (!r.ok) { const t = { enfriamiento: 'Aún se está recargando', agotada: 'Ya la has usado', pasiva: 'Activa toda la partida: dobla las monedas', nadie: 'No hay ningún Monster caído que reanimar', sin_clima: 'En este nivel no hay clima que despejar' }[r.motivo]; if (t) aviso(s, t, col('interfaz', 'texto_claro', '#FFF6E5'), 900); return; }
       if (op.alGlobal) op.alGlobal(id); pintarHud();
     }
     const debilesDe = tipo => Object.keys(CF.TABLA_TIPOS).filter(t => CF.TABLA_TIPOS[t][tipo] === 2);
@@ -293,7 +628,7 @@
         k.img.setAlpha(x.lista || x.pasiva ? 1 : 0.75); if (k.img.setTint) { if (x.lista) k.img.clearTint(); else k.img.setTint(0x9a8fb0); } }
       H.barraOk.setSize(Math.max(24, H.barraW * B.progresoOleadas()) * uiRes, H.barraOk.height);
       const pr = B.progresoOleadas(); for (const b of H.banderas) { const pasada = pr >= b.f - 1e-9; if (b.pasada !== pasada) { b.pasada = pasada; b.img.setTexture(pasada ? 'ui_barra_bandera_oleada_pasada' : 'ui_barra_bandera_oleada').setDisplaySize(44, 44); } }
-      H.oleada.setText(B.nivel && B.nivel.infinito ? ('Infinito · oleada ' + (B.oleadaInfinita || 1)) : (B.oleadaActual ? 'Oleada ' + B.oleadaActual + '/' + B.totalOleadas : 'Prepárate…'));
+      H.oleada.setText(B.nivel && B.nivel.infinito ? ((B.nivel.evento ? 'Monster infinito' : 'Infinito') + ' · oleada ' + (B.oleadaInfinita || 1)) : (B.oleadaActual ? 'Oleada ' + B.oleadaActual + '/' + B.totalOleadas : 'Prepárate…'));
     }
     // Barra de vida encima de cada Monster colocado (siempre visible): fondo + relleno verde/amarillo/rojo según C.colorVida
     const BV = { w: 92, h: 18, sobre: 126 };
@@ -308,11 +643,43 @@
       if (color !== bv.color) { for (const [c, r] of Object.entries(bv.rellenos)) r.setVisible(c === color); bv.color = color; }
       if (Math.abs(frac - bv.frac) > 0.002 || bv.primera !== false) { const r = bv.rellenos[color]; r.setSize(Math.max(24, (BV.w - 6) * frac / bv.kr) * uiRes, r.height); bv.frac = frac; bv.primera = false; }
     }
+    // 0.8 · barra de vida del jefe (evento, mundos y torre), arriba del campo, con el nombre y la vida que le queda; se oculta al morir
+    function montarBarraJefe(s) {
+      // 0.8.1 · encima del campo (Q.y), en la franja del HUD, debajo de cartas (llegan a y=200), oleadas y pausa
+      const w = 900, h = 56, x = (P.ancho - w) / 2, y = Q.y - h - 10;
+      const panel = nueve(s, x, y, w, h, 'ui_panel_oscuro', 906);
+      const nombre = s.add.text(x + 18, y + h / 2, '', { fontFamily: FUENTE_T, fontSize: '28px', color: '#FFF6E5', stroke: '#1A0A2A', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(907);
+      const cifra = s.add.text(x + w - 18, y + h / 2, '', { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '24px', color: '#FFF6E5', stroke: '#1A0A2A', strokeThickness: 5 }).setOrigin(1, 0.5).setDepth(907);
+      const bx = x + 280, by = y + 16, bw = w - 280 - 200, bh = 24;
+      const fondo = nueve(s, bx, by, bw, bh, 'ui_barra_fondo', 907);
+      const rellenos = {};
+      for (const c of ['verde', 'amarillo', 'rojo']) rellenos[c] = nueve(s, bx + 3, by + 3, Math.max(24, bw - 6), bh - 6, 'ui_barra_relleno_' + c, 908).setVisible(c === 'verde');
+      H.jefeBarra = { panel, nombre, cifra, fondo, rellenos, bx, bw, x, y, w, h, color: 'verde', frac: 1, visible: false };
+      verBarraJefe(false);
+    }
+    function verBarraJefe(si) {
+      const k = H && H.jefeBarra; if (!k) return;
+      k.visible = !!si; [k.panel, k.nombre, k.cifra, k.fondo, ...Object.values(k.rellenos)].forEach(o => { if (o && o.setVisible) o.setVisible(!!si && (o === k.rellenos[k.color] || !Object.values(k.rellenos).includes(o))); });
+    }
+    function pintarBarraJefe() {
+      const k = H && H.jefeBarra; if (!k) return;
+      const j = B.aliens.filter(a => a.jefe && a.pv > 0).sort((x, y) => y.pv - x.pv)[0];
+      if (!j) { verBarraJefe(false); return; }
+      if (!k.visible) verBarraJefe(true);
+      const nom = ((CF.ALIENS[j.clase] || {}).nombre || 'Jefe').replace(/\s*\(jefe\)\s*$/, '');
+      if (k.nombre.text !== nom) k.nombre.setText(nom);
+      const cifra = Math.round(j.pv) + ' / ' + Math.round(j.pvMax);
+      if (k.cifra.text !== cifra) k.cifra.setText(cifra);
+      const frac = Math.max(0, Math.min(1, j.pv / j.pvMax)), color = CF.colorVida(frac);
+      if (color !== k.color) { for (const [c, r] of Object.entries(k.rellenos)) r.setVisible(k.visible && c === color); k.color = color; }
+      const r = k.rellenos[color]; if (r && r.setSize) r.setSize(Math.max(24, (k.bw - 6) * frac) * uiRes, r.height);
+      k.frac = frac; k.pv = j.pv; k.pvMax = j.pvMax; k.nombreJefe = nom;
+    }
 
     // ---------- Entidades ----------
     function primerFrame(s, k) { const n = s.textures.get(k).getFrameNames().sort(); return n[0]; }
     function crearSprite(s, k, x, y, dp, prof) { const sp = s.add.sprite(x, y, k, primerFrame(s, k)).setOrigin(0.5, 1).setScale(escala(dp)).setDepth(prof); if (s.anims.exists(k)) sp.play(k); return sp; }
-    const conSombra = clase => s0 => s0.textures.exists('alien_' + clase + '_sombra') && !faltan.has('alien_' + clase + '_sombra');
+    const conSombra = clase => s0 => s0.textures.exists(archivoAlien(clase) + '_sombra') && !faltan.has(archivoAlien(clase) + '_sombra');
     // Lanza una animación de una vez y luego vuelve a la de base (reposo / andar)
     function anim(o, an) {
       const sp = o.sp, k = o.base + '_' + an; if (!sp || !sp.scene || !sp.scene.anims.exists(k)) return false;
@@ -323,13 +690,55 @@
     function volverABase(o) {
       if (o.danoFr != null && (o.estado || 'reposo') === 'reposo' && o.sp.scene && o.sp.scene.textures.exists(o.base + '_dano')) {   // Roquete dañado: 0 leve, 1 medio, 2 grave
         const fr = o.sp.scene.textures.get(o.base + '_dano').getFrameNames().sort(); if (fr.length) { o.sp.stop(); o.sp.setTexture(o.base + '_dano', fr[Math.min(o.danoFr, fr.length - 1)]); return; } }
-      const k = o.base + '_' + (o.estado || 'reposo'); if (o.sp.scene && o.sp.scene.anims.exists(k)) o.sp.play({ key: k, repeat: -1 }, true); }
+      let k = o.base + '_' + (o.estado || 'reposo'); if (o.sp.scene && !o.sp.scene.anims.exists(k) && o.estado !== 'reposo') k = o.base + (o.sp.scene.anims.exists(o.base + '_andar') ? '_andar' : '_reposo');   // 0.8 · sin «andar» (Titán) o sin «escudo», la de base
+      if (o.sp.scene && o.sp.scene.anims.exists(k)) o.sp.play({ key: k, repeat: -1 }, true); }
     function efecto05(s, k, x, y, prof = 820) { if (!s.anims.exists(k)) return null; const e = s.add.sprite(x, y, k).setOrigin(0.5, 1).setScale(escala(128)).setDepth(prof); e.play(k); e.once('animationcomplete', () => e.destroy()); return e; }
     function efecto(s, tipo, x, y, esc = 1) { const k = 'efecto_' + tipo; if (!s.anims.exists(k)) return; const e = s.add.sprite(x, y, k).setScale(esc * 0.8).setDepth(800); e.play(k); e.once('animationcomplete', () => e.destroy()); }
     function proyectilVisual(s, tipo, x, y) {
       const k = 'proyectil_' + tipo;
       const sp = s.add.sprite(x, y, k, s.textures.exists(k) ? primerFrame(s, k) : undefined).setOrigin(0.5, 0.5).setScale(escala(A.dp.proyectil) * 1.25).setDepth(700);
       if (s.anims.exists(k)) sp.play(k); return sp;
+    }
+    // 0.7 · habilidad lista: halo dorado que late detrás del Monster, destello y chispas al cargarse, icono más grande y pulsando
+    function texturaHalo(s) {
+      if (s.textures.exists('kk_halo')) return;
+      const t = s.textures.createCanvas('kk_halo', 256, 256), c = t.getContext(), gr = c.createRadialGradient(128, 128, 8, 128, 128, 128);
+      gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(0.35, 'rgba(255,224,90,0.85)'); gr.addColorStop(0.7, 'rgba(255,190,40,0.35)'); gr.addColorStop(1, 'rgba(255,170,0,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, 256, 256); t.refresh();
+      if (!s.textures.exists('kk_chispa')) { const g2 = s.make.graphics({ add: false }); g2.fillStyle(0xFFFFFF, 1).fillCircle(6, 6, 6); g2.fillStyle(0xFFF2A0, 1).fillCircle(6, 6, 3); g2.generateTexture('kk_chispa', 12, 12); g2.destroy(); }
+    }
+    function chispas(s, x, y, n, dep, lejos) {
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2, r = (lejos || 90) * (0.6 + Math.random() * 0.6);
+        const c = s.add.image(x, y, 'kk_chispa').setDepth(dep).setBlendMode(Phaser.BlendModes.ADD).setScale(0.7 + Math.random() * 0.8);
+        s.tweens.add({ targets: c, x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r * 0.8 - 20, alpha: 0, scale: 0.2, duration: 520 + Math.random() * 320, ease: 'Cubic.Out', onComplete: () => c.destroy() });
+      }
+    }
+    function habilidadLista(s, o, lista, ahora) {
+      const cx = o.sp.x, cy = o.sp.y - alturaDisparo, dep = o.sp.depth - 1;
+      if (lista && !o.listo) {
+        o.listo = true; o.tListo = ahora; o.tChispa = ahora; texturaHalo(s);
+        o.halo = s.add.image(cx, cy, 'kk_halo').setDepth(dep).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(190, 190).setAlpha(0.55); o.halo.name = 'halo_habilidad';
+        const k = o.halo.scaleX;
+        o.haloTw = s.tweens.add({ targets: o.halo, scaleX: { from: k * 0.85, to: k * 1.25 }, scaleY: { from: k * 0.85, to: k * 1.25 }, alpha: { from: 0.45, to: 0.95 }, duration: 620, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        // destello al pasar a lista: aro blanco que se expande, chispas y un golpe de brillo en el sprite
+        const fl = s.add.image(cx, cy, 'kk_halo').setDepth(o.sp.depth + 1).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(80, 80).setAlpha(1); fl.name = 'destello_habilidad';
+        s.tweens.add({ targets: fl, displayWidth: 340, displayHeight: 340, alpha: 0, duration: 480, ease: 'Cubic.Out', onComplete: () => fl.destroy() });
+        chispas(s, cx, cy, 12, o.sp.depth + 1, 110);
+        o.sp.setTintFill && o.sp.setTintFill(0xFFFFFF); s.time.delayedCall(90, () => { if (o.sp.active) o.sp.clearTint(); });
+        if (o.cargaIcono) { o.cargaIcono.setDisplaySize(46, 46); const ki = o.cargaIcono.scaleX; o.iconoTw = s.tweens.add({ targets: o.cargaIcono, scaleX: { from: ki, to: ki * 1.3 }, scaleY: { from: ki, to: ki * 1.3 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' }); }
+        if (g.MVASonido) g.MVASonido.efecto('ok');
+      } else if (!lista && o.listo) apagarHalo(o);
+      if (o.listo && o.halo) {
+        o.halo.setPosition(cx, cy).setDepth(dep);
+        if (o.cargaIcono) o.cargaIcono.setPosition(o.sp.x + 52, o.sp.y - BV.sobre - 14);
+        if (ahora - o.tChispa > 700) { o.tChispa = ahora; chispas(s, cx + (Math.random() - 0.5) * 70, cy + 20, 2, dep, 40); }
+      }
+    }
+    function apagarHalo(o) {
+      o.listo = false;
+      if (o.haloTw) o.haloTw.remove(); if (o.halo) o.halo.destroy(); o.halo = o.haloTw = null;
+      if (o.iconoTw) { o.iconoTw.remove(); o.iconoTw = null; } if (o.cargaIcono && o.cargaIcono.active) o.cargaIcono.setDisplaySize(28, 28);
     }
     const alturaDisparo = 62;   // a media altura del Monster de 128 dp
     function evento(s, e) {
@@ -351,7 +760,7 @@
           else if (r && r.motivo === 'carga') aviso(s, 'Aún se está cargando', col('interfaz', 'texto_claro', '#FFF6E5'), 700);
         });
         sprites.set(e.uid, o); }
-      else if (e.tipo === 'aparece') { const a = B.aliens.find(x => x.uid === e.uid); if (!a) return; const base = archivoAlien(a.clase), k = base + '_andar';
+      else if (e.tipo === 'aparece') { const a = B.aliens.find(x => x.uid === e.uid); if (!a) return; const base = archivoAlien(a.clase), k = base + (AN[base + '_andar'] || !AN[base + '_reposo'] ? '_andar' : '_reposo');   // 0.8 · el Titán no anda: flota en reposo
         const o = { sp: crearSprite(s, k, xPx(a.x), yPies(a.fila), dpDe(k), 12 + a.fila * 10 + (a.vuela ? 6 : 0)), base, baseOriginal: base, tipo: 'alien', estado: 'andar', tGolpe: 0 };
         if (conSombra(a.clase)(s)) o.sombra = crearSprite(s, base + '_sombra', xPx(a.x), yPies(a.fila), dpDe(base + '_sombra'), 11 + a.fila * 10);   // sombra suelta en el suelo (volador, nave, nodriza)
         const altoSpr = dpDe(k) * escala(dpDe(k)), yIns = o.sp.y - altoSpr - 4, profI = o.sp.depth + 1;
@@ -366,6 +775,9 @@
           o.tipoIcono = { seguir() { placa.x = o.sp.x; placa.y = o.sp.y - altoSpr - 4; if (t) { t.x = o.sp.x; t.y = placa.y - 16; } iconos.forEach((ic, iIco) => { ic.x = o.sp.x - 12 * iconos.length + 24 * iIco + 12; ic.y = placa.y - 16; }); },
             destruir() { placa.destroy(); if (t) t.destroy(); iconos.forEach(ic => ic.destroy()); } };
         }
+        // 0.6 · aliens con arte prestado de otro (Lodoso, Brumoso, Hidra): su color propio y transparencia
+        { const dA = CF.ALIENS[a.clase] || {}; if (dA.tinte) { o.tinte = dA.tinte; o.sp.setTint(dA.tinte); } if (dA.alfa) { o.alfa = dA.alfa; o.sp.setAlpha(dA.alfa); }
+          if (dA.escala) { o.sp.setScale(o.sp.scaleX * dA.escala); if (o.sombra) o.sombra.setScale(o.sombra.scaleX * dA.escala); } }   // 0.7 · Magmito grande = Magmito ×1,4
         sprites.set(e.uid, o);
         if (a.jefe) aviso(s, '¡Llega ' + ((CF.ALIENS[a.clase] && CF.ALIENS[a.clase].nombre) || 'el jefe') + '!', col('interfaz', 'peligro', '#E5384A'), 1600); }
       else if (e.tipo === 'ataque' || e.tipo === 'genera' || e.tipo === 'suelta' || e.tipo === 'invoca') { const o = sprites.get(e.uid); if (o) anim(o, e.anim || 'ataque'); }
@@ -377,10 +789,12 @@
         if (o.cargaBarra) o.cargaBarra.destroy();
         if (o.cargaFondo) o.cargaFondo.destroy();
         if (o.cargaIcono) o.cargaIcono.destroy();
+        if (o.halo || o.haloTw) apagarHalo(o);
         if ((e.tipo === 'muere' || e.tipo === 'muere_monster') && g.MVASonido) g.MVASonido.efecto(e.tipo === 'muere' ? 'muerte' : 'muerte');
         if (e.tipo === 'muere_monster' && op.vibrar) op.vibrar(60);
         if (e.tipo === 'retira') { if (o.sombra) o.sombra.destroy(); return o.sp.destroy(); }
-        const k = o.base + '_muerte';
+        const k = o.base + (e.parte && s.anims.exists(o.base + '_division') ? '_division' : e.eclosion && s.anims.exists(o.base + '_eclosion') ? '_eclosion' : '_muerte');   // 0.8 · el huevo de la Reina eclosiona
+        if (MARCAS.has(e.uid)) { MARCAS.get(e.uid).destroy(); MARCAS.delete(e.uid); }   // 0.7 · el Gólem se parte (división de Camachin)
         if (o.sombra) s.tweens.add({ targets: o.sombra, alpha: 0, duration: 400, onComplete: () => o.sombra.destroy() });
         if (s.anims.exists(k)) { o.sp.play({ key: k, repeat: 0 }); o.sp.once('animationcomplete', () => o.sp.destroy()); } else o.sp.destroy();
       }
@@ -390,6 +804,9 @@
       else if (e.tipo === 'area') {
         const x = xPx(e.x), y = yPies(e.fila) - 50, c = s.add.circle(x, y, e.radio * Q.ancho, hex(col('tipos', e.tipoAtaque, CF.TIPOS[e.tipoAtaque].color)), 0.32).setDepth(750);
         s.tweens.add({ targets: c, alpha: 0, scale: 1.3, duration: 450, onComplete: () => c.destroy() }); efecto(s, e.tipoAtaque, x, y, 1.3);
+        // 0.7 · Titanor (Camachin): explosión de fuego sobre la casilla y las 8 de alrededor
+        const mo = e.desde && B.monster.find(m => m.uid === e.desde);
+        if (mo && /^titanor/.test(mo.id) && s.anims.exists('efecto_area_titanor')) { const ex = s.add.sprite(x, y, 'efecto_area_titanor').setOrigin(0.5, 0.5).setDepth(870); ex.setDisplaySize(Q.ancho * 3, Q.ancho * 3); ex.name = 'efecto_area_titanor'; ex.play('efecto_area_titanor'); ex.once('animationcomplete', () => ex.destroy()); }
       }
       else if (e.tipo === 'orbe') {
         const x = xPx(e.x), y = yPies(e.fila) - 40, k = 'energia_recogible';
@@ -428,17 +845,27 @@
       else if (e.tipo === 'baba') { const o = sprites.get(e.uid); if (o) efecto05(s, 'efecto_baba', o.sp.x, o.sp.y); }
       else if (e.tipo === 'espinas') { const o = sprites.get(e.uid); if (o) efecto05(s, 'efecto_pinchos', o.sp.x, o.sp.y, o.sp.depth + 1); }
       else if (e.tipo === 'cura') { const o = sprites.get(e.uid); if (o && s.time.now - (o.tCura || 0) > 900) { o.tCura = s.time.now; efecto05(s, 'efecto_cura_zona', o.sp.x, o.sp.y, o.sp.depth + 1); } }
-      else if (e.tipo === 'pega') { const o = sprites.get(e.uid); if (o) efecto05(s, 'efecto_chicle_charco', o.sp.x, o.sp.y, o.sp.depth - 1); if (o) { o.sp.setTint(0xFF8AD8); s.time.delayedCall(900, () => o.sp.scene && o.sp.clearTint()); } }
+      else if (e.tipo === 'pega') { const o = sprites.get(e.uid); if (o) efecto05(s, 'efecto_chicle_charco', o.sp.x, o.sp.y, o.sp.depth - 1); if (o) { o.sp.setTint(0xFF8AD8); s.time.delayedCall(900, () => { if (o.sp.scene) { if (o.tinte) o.sp.setTint(o.tinte); else o.sp.clearTint(); } }); } }
       else if (e.tipo === 'charco') { const r = s.add.rectangle(Q.x, Q.y + e.fila * Q.alto + Q.alto * 0.55, Q.ancho * CF.COLUMNAS, Q.alto * 0.4, 0xFF8AD8, 0.25).setOrigin(0, 0).setDepth(1.3); s.tweens.add({ targets: r, alpha: 0, delay: 1500, duration: 800, onComplete: () => r.destroy() }); }
       else if (e.tipo === 'cura_alien') { const o = sprites.get(e.uid); if (o) { const c = s.add.circle(o.sp.x, o.sp.y - 60, 34, 0x7CFF4F, 0.45).setDepth(850); s.tweens.add({ targets: c, alpha: 0, y: c.y - 30, duration: 500, onComplete: () => c.destroy() }); } }
-      else if (e.tipo === 'global') { if (g.MVASonido) g.MVASonido.efecto('habilidad'); aviso(s, e.nombre || '¡Habilidad!', col('marca', 'amarillo_energia', '#F2C230'), 900);
+      else if (e.tipo === 'rayo_aviso' || e.tipo === 'rayo' || e.tipo === 'rayo_fin' || e.tipo === 'rayo_carga' || e.tipo === 'esquiva' || e.tipo === 'clima_vuelve') eventoClima(s, e);
+      else if (e.tipo === 'rayo_arco') { if (CLIMA) eventoClima(s, e); }
+      else if (['clima_cambia', 'pone_huevo', 'invoca_clima', 'rayo_titan', 'abdomen', 'rearma', 'rearmado', 'marca', 'marca_fin', 'escudo_frontal', 'lanza', 'coche', 'hab_iman', 'inmune'].includes(e.tipo)) eventos08(s, e);
+      else if (e.tipo === 'renace_cae' || e.tipo === 'renace') { const o = sprites.get(e.uid); if (!o) return;
+        if (e.tipo === 'renace_cae') { if (s.anims.exists(o.base + '_muerte')) { o.sp.play({ key: o.base + '_muerte', repeat: 0 }); o.ocupado = true; } s.tweens.add({ targets: o.sp, alpha: 0.35, duration: 500 }); }
+        else { o.sp.setAlpha(1); const km = o.base + '_muerte';   // Camachin: la muerte al revés y luego el reposo
+          if (s.anims.exists(km) && o.sp.playReverse) { o.sp.playReverse({ key: km, repeat: 0 }); o.sp.once('animationcomplete', () => { o.ocupado = false; volverABase(o); }); } else { o.ocupado = false; volverABase(o); } const fl = s.add.circle(o.sp.x, o.sp.y - 60, 80, 0xFF8A30, 0.55).setDepth(850); s.tweens.add({ targets: fl, alpha: 0, scale: 1.6, duration: 600, onComplete: () => fl.destroy() });
+          const t = s.add.text(o.sp.x, o.sp.y - 150, '¡Renace!', { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '28px', color: '#FFB040', stroke: '#3A1000', strokeThickness: 6 }).setOrigin(0.5).setDepth(880); s.tweens.add({ targets: t, y: t.y - 50, alpha: 0, duration: 1200, onComplete: () => t.destroy() }); } }
+      else if (['fuego', 'fuego_fin', 'charco_toxico', 'hab_luz', 'muro_obsidiana', 'hab_lengua', 'parte'].includes(e.tipo)) eventos07(s, e);
+      else if (e.tipo === 'global') { if (e.clima) eventoClima(s, { tipo: 'despeja', duracion: e.duracion }); if (g.MVASonido) g.MVASonido.efecto('habilidad'); aviso(s, e.nombre || '¡Habilidad!', col('marca', 'amarillo_energia', '#F2C230'), 900);
         for (const f of (e.filas || [])) { const r = s.add.rectangle(Q.x, Q.y + f * Q.alto, Q.ancho * CF.COLUMNAS, Q.alto, 0xF2C230, 0.3).setOrigin(0, 0).setDepth(1.4); s.tweens.add({ targets: r, alpha: 0, duration: 700, onComplete: () => r.destroy() }); } }
     }
     function sincronizar(s) {
       for (const a of B.aliens) {
         const o = sprites.get(a.uid); if (!o) continue;
         const yObj = yPies(a.fila); o.sp.x = xPx(a.x); o.sp.y = Math.abs(o.sp.y - yObj) < 2 ? yObj : o.sp.y + (yObj - o.sp.y) * 0.2; if (o.sombra) { o.sombra.x = o.sp.x; o.sombra.y = o.sp.y; } if (o.tipoIcono && o.tipoIcono.seguir) o.tipoIcono.seguir();
-        const quiere = B.estado !== 'jugando' ? 'reposo' : a.comiendo ? 'ataque' : 'andar';   // «andar» también es el vuelo estacionario; al acabar, reposo
+        if (VIS !== undefined || o.alfa) { const oculto = VIS !== undefined && B.climaActivo() && a.x > VIS && !a.comiendo && !a.dispara && !(B.enClaro && B.enClaro(a.fila, a.x)); o.sp.setAlpha((oculto ? 0.38 : 1) * (o.alfa || 1)); o.enNiebla = oculto; }
+        const quiere = B.estado !== 'jugando' ? 'reposo' : a.abiertoT > 0 ? 'abdomen_abierto' : a.escudoFrontalT > 0 ? 'escudo' : a.comiendo ? 'ataque' : 'andar';   // 0.8 · Reina con el abdomen abierto, Mecha con el escudo   // «andar» también es el vuelo estacionario; al acabar, reposo
         if (o.estado !== quiere) { o.estado = quiere; if (!o.ocupado) volverABase(o); }
       }
       const ahora = s.time.now;
@@ -448,11 +875,13 @@
         if (AN[o.base + '_dano']) { const r = m.pv / m.pvMax, d = r < 0.25 ? 2 : r < 0.5 ? 1 : r < 0.75 ? 0 : null; if (d !== o.danoFr) { o.danoFr = d; if (!o.ocupado) volverABase(o); } }
         if (o.vida) pintarBarraVida(o.vida, m.pv / m.pvMax);
         if (o.cargaBarra && !o.emergencia) { const f = Math.max(0, Math.min(1, (m.carga || 0) / 100)); o.cargaBarra.width = 72 * f; o.cargaBarra.fillColor = f >= 1 ? 0x7CFF4F : 0xF2C230; o.cargaBarra.setVisible(!o.emergencia);
-          if (o.cargaIcono) { o.cargaIcono.setPosition(o.sp.x + 48, o.sp.y - BV.sobre - 8).setVisible(f >= 1); if (f >= 1 && s.anims.exists('icono_habilidad_cargada') && o.cargaIcono.anims && !o.cargaIcono.anims.isPlaying) o.cargaIcono.play('icono_habilidad_cargada'); if (f < 1 && o.cargaIcono.anims) o.cargaIcono.anims.stop(); } }
+          if (o.cargaIcono) { o.cargaIcono.setPosition(o.sp.x + 48, o.sp.y - BV.sobre - 8).setVisible(f >= 1); if (f >= 1 && s.anims.exists('icono_habilidad_cargada') && o.cargaIcono.anims && !o.cargaIcono.anims.isPlaying) o.cargaIcono.play('icono_habilidad_cargada'); if (f < 1 && o.cargaIcono.anims) o.cargaIcono.anims.stop(); }
+          habilidadLista(s, o, f >= 1, ahora); }
         if (m.escudoT > 0) o.sp.setTint(0x9BD7FF); else if (o.emergencia) o.sp.setTint(0xFFCF9A); else o.sp.clearTint();
         o.pv = m.pv;
       }
       for (const p of B.proyectiles) { const o = sprites.get(p.uid); if (o) o.sp.x = xPx(p.x); }
+      pintarBarraJefe();
     }
 
     // 0.5.1 · pantalla completa: el lienzo de Phaser ocupa TODA la pantalla (sin bandas). El campo de 1920×1080 va centrado y, si el
@@ -498,6 +927,14 @@
       sombra(uid) { const o = sprites.get(uid); return o && o.sombra ? { x: o.sombra.x, y: o.sombra.y, spX: o.sp.x } : null; },
       animDe(uid) { const o = sprites.get(uid); return o && o.sp.anims && o.sp.anims.currentAnim ? o.sp.anims.currentAnim.key : null; },
       vista: () => Object.assign({}, VISTA),
+      v08: () => ({ marcas: MARCAS.size, apagon: !!CAPA.apagon, luces: CAPA.luces ? CAPA.luces.size : 0, clima: CLIMA ? B.clima : null, chipIcono: CAPA.chipIcono ? CAPA.chipIcono.texture.key : null }),   // 0.8 · pruebas
+      fondo: () => (escena && escena._fondoArchivo) || op.fondo || null,
+      barraJefe: () => { const k = H && H.jefeBarra; if (!k) return { visible: false }; const pos = { x: k.x, y: k.y, w: k.w, h: k.h, campoY: Q.y }; return k.visible ? Object.assign({ nombre: k.nombreJefe || k.nombre.text, pv: Math.round(k.pv || 0), pvMax: Math.round(k.pvMax || 0), frac: k.frac, visible: true }, pos) : Object.assign({ visible: false }, pos); },
+      cuenta: n => (escena && escena.children ? escena.children.list : []).filter(o => o.name === n).length,
+      halos: () => { const r = []; for (const [uid, o] of sprites) if (o.tipo === 'monster') r.push({ uid, listo: !!o.listo, halo: !!(o.halo && o.halo.visible), animando: !!(o.haloTw && o.haloTw.isPlaying()), icono: o.cargaIcono ? Math.round(o.cargaIcono.displayWidth) : 0, iconoPulsa: !!(o.iconoTw && o.iconoTw.isPlaying()) }); return r; },
+      marco: () => { const l = escena && escena.children ? escena.children.list : []; return { marco: l.filter(o => o.name === 'marco').length, remate: l.filter(o => o.name === 'marco_remate').length, espejo: l.filter(o => o.name === 'espejo' || (o.type === 'Image' && (o.flipX || o.flipY))).length }; },   // 0.7 · pruebas del marco
+      clima: () => (CLIMA ? { id: B.clima, capas: Object.keys(CAPA).filter(k => CAPA[k] && k !== 'marcas' && k !== 'todo'), visible: !!CAPA.visible, marcas: CAPA.marcas ? CAPA.marcas.size : 0,
+        lluvia: !!(CAPA.lluvia && CAPA.lluvia.emitting), niebla: !!CAPA.nieblaMuro, icono: !!CAPA.chipIcono, enNiebla: [...sprites.values()].filter(o => o.enNiebla).length } : null),
       destruir() { terminado = true; g.removeEventListener('resize', alCambiar); try { juego.destroy(true); } catch (_) { } }
     };
   }

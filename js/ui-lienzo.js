@@ -15,6 +15,9 @@
     if (!recurso) return null;
     const r = String(recurso), base = r.split(' ')[0], nombre = base.split('/').pop().replace(/\.(png|jpg|svg)$/, '');
     if (/^(05_iconos|iconos)\//.test(base)) return { b: 'img/iconos/' + nombre, x2: true };
+    if (/^(torre|cofres)\/iconos\//.test(base)) return { b: 'img/iconos/' + nombre, x2: true };   // 0.7: iconos de premios de la torre y de los cofres
+    if (/^cofres\//.test(base)) return { b: 'img/cofres/' + nombre, x2: true };
+    if (/^torre_/.test(nombre) && !/\//.test(base.replace(/^piezas\//, ''))) return { b: 'img/ui/' + nombre, x2: true };   // piezas de la pantalla de la torre
     if (/^piezas\//.test(base) || /^ui_/.test(nombre)) return { b: 'img/ui/' + nombre, x2: true };
     if (/^06_sobres\//.test(base)) return { b: 'img/sobres/' + nombre.replace(/_apertura$/, ''), x2: true };
     if (/^01_identidad\//.test(base)) return { b: 'img/identidad/' + nombre, x2: true };

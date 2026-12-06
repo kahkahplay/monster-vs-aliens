@@ -1,0 +1,219 @@
+{
+ "frames": {
+  "efecto_tormenta_descarga_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_01": {
+   "frame": {
+    "x": 162,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_02": {
+   "frame": {
+    "x": 324,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_03": {
+   "frame": {
+    "x": 486,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_04": {
+   "frame": {
+    "x": 648,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_05": {
+   "frame": {
+    "x": 810,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_06": {
+   "frame": {
+    "x": 972,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_tormenta_descarga_07": {
+   "frame": {
+    "x": 1134,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 640
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 640
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "efecto_tormenta_descarga.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1294,
+   "h": 640
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pivot (0.5, 1.0)",
+  "fotograma_evento": 3
+ }
+}

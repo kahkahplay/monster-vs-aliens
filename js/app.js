@@ -93,7 +93,7 @@
   function pintar(arg) {
     for (const f of limpiezas) try { f(); } catch (_) { } limpiezas = [];
     const m = $('#pantalla'); m.innerHTML = ''; m.className = 'pantalla-' + pantalla;
-    ({ splash, inicio, mundos, mapa, mazo, coleccion, sobres, objetos, nucleos, inventario, comparador, pase, ajustes, info, acerca, misiones, diario, logros })[pantalla](m, arg);
+    ({ splash, inicio, mundos, mapa, mazo, coleccion, sobres, objetos, nucleos, inventario, comparador, pase, ajustes, info, acerca, misiones, diario, logros, modos, torre })[pantalla](m, arg);
     if (g.MVASonido && perfil) { g.MVASonido.volumenes(perfil.ajustes.musica, perfil.ajustes.sonido); if (pantalla !== 'splash') g.MVASonido.tocarMusica('menu'); }
     m.classList.toggle('con-lienzo', !!m.querySelector(':scope > .lienzo'));
     m.scrollTop = 0;
@@ -126,16 +126,18 @@
     const xpW = L.def('jugador_xp_fondo').w - 8; L.ancho('jugador_xp_relleno', Math.max(14, xpW * (e.nivel >= e.niveles ? 1 : e.xpEnNivel / e.xpPorNivel)));
     const sig = C.NIVELES.find(n => !PR.nivelSuperado(perfil, n.id)) || C.NIVELES[C.NIVELES.length - 1];
     L.texto('jugar_subtitulo', 'Mundo ' + sig.mundo + ' · Nivel ' + sig.id);
-    L.texto('boton_jugar_texto', 'JUGAR').texto('boton_coleccion_texto', 'Colección').texto('boton_tienda_texto', 'Sobres').texto('boton_pase_texto', 'Pase');
-    L.clic('boton_jugar', () => ir('mundos'), 'btn-jugar').clic('boton_coleccion', () => ir('coleccion'), 'btn-coleccion').clic('boton_tienda', () => ir('sobres'), 'btn-sobres')
+    L.texto('boton_jugar_texto', 'JUGAR').texto('boton_coleccion_texto', 'Colección').texto('boton_tienda_texto', 'Tienda').texto('boton_pase_texto', 'Pase');
+    L.clic('boton_jugar', () => ir('mundos'), 'btn-jugar').clic('boton_coleccion', () => ir('coleccion'), 'btn-coleccion').clic('boton_tienda', () => ir('sobres'), 'btn-tienda')
       .clic('boton_pase', () => ir('pase'), 'btn-pase').clic('boton_ajustes', () => ir('ajustes'), 'btn-ajustes');
     // Infinito · Retos · Misiones: si el layout de Camachin ya trae los botones (boton_infinito/_retos/_misiones) se usan; si no, se añaden a la izquierda
     const extra = [
       { id: 'btn-infinito', capa: 'boton_infinito', y: 400, txt: 'Infinito', irA: () => empezarInfinito() },
       { id: 'btn-codigo', capa: 'boton_retos', y: 530, txt: 'Código', irA: () => dialogoCodigo() },   // 0.5.1: «Retos» pasa a ser «Código» (los retos siguen en Misiones → Diarias)
-      { id: 'btn-logros', capa: 'boton_misiones', y: 660, txt: 'Misiones', irA: () => { pestanaMisiones = ['diaria', 'semanal', 'permanente'].find(x => PR.estadoMisiones(perfil, x).pendientes) || 'diaria'; ir('misiones'); } }
+      { id: 'btn-logros', capa: 'boton_misiones', y: 660, txt: 'Misiones', irA: () => { pestanaMisiones = ['diaria', 'semanal', 'permanente'].find(x => PR.estadoMisiones(perfil, x).pendientes) || 'diaria'; ir('misiones'); } },
+      { id: 'btn-modos', capa: 'boton_modos', y: 790, txt: 'Modos', irA: () => ir('modos') }   // 0.7: «Modos de juego» (torre, infinito y los temporales)
     ];
-    const iconoExtra = { 'btn-infinito': 'iconos/icono_modo_infinito.png', 'btn-codigo': 'iconos/icono_codigo.png', 'btn-logros': 'iconos/icono_misiones.png' };
+    if (L.def('boton_misiones') && !L.def('boton_modos')) L.clonar('boton_misiones', 'boton_modos', 0, 170);   // 4.º botón redondo de la columna (y = 840, como en layout_torre_entrada)
+    const iconoExtra = { 'btn-infinito': 'iconos/icono_modo_infinito.png', 'btn-codigo': 'iconos/icono_codigo.png', 'btn-logros': 'iconos/icono_misiones.png', 'btn-modos': 'iconos/icono_modos_juego.png' };
     const pendRetos = 0, pendMis = PR.misionesPendientes(perfil);
     extra.forEach(b => {
       let caja = L.def(b.capa);
@@ -159,7 +161,7 @@
   // ---------- 0.5.1 · Código: escribe un código (C.CODIGOS, hoja «Códigos Monster vs Aliens») y canjéalo una vez ----------
   async function dialogoCodigo() {
     const entrada = el('input', { type: 'text', id: 'codigo-entrada', class: 'codigo-entrada', maxlength: '32', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Escribe el código', 'aria-label': 'Código' });
-    const aviso = el('p', { class: 'codigo-aviso', id: 'codigo-aviso', text: 'Cada código se puede usar una sola vez.' });
+    const aviso = el('p', { class: 'codigo-aviso', id: 'codigo-aviso', text: 'Casi todos los códigos se canjean una sola vez por partida; alguno se puede repetir.' });
     const caja = el('div', { class: 'codigo-caja' }, el('img', { src: 'img/iconos/icono_codigo@2x.png', alt: '', class: 'codigo-icono' }), entrada, aviso);
     entrada.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const b = document.getElementById('dlg-ok'); if (b) b.click(); } });
     setTimeout(() => entrada.focus(), 60);
@@ -168,7 +170,7 @@
     const r = PR.canjearCodigo(perfil, entrada.value);
     if (!r.ok) { if (g.MVASonido) g.MVASonido.efecto('error'); toast(r.motivo, 3200); await guardar(); return; }
     await guardar(); if (g.MVASonido) g.MVASonido.efecto('ok');
-    await dialogo({ titulo: '¡Código canjeado!', texto: r.texto + (r.resultado && r.resultado.tipo === 'dinero' ? '. Ahora tienes ' + num(perfil.dinero) + ' monedas.' : r.resultado && r.resultado.tipo === 'premium' ? '. Ya puedes reclamar también la pista premium del pase.' : '.') });
+    await dialogo({ titulo: '¡Código canjeado!', texto: r.texto + (r.resultado && r.resultado.tipo === 'dinero' ? '. Ahora tienes ' + num(perfil.dinero) + ' monedas.' : r.resultado && r.resultado.tipo === 'premium' ? '. Ya puedes reclamar también la pista premium del pase.' : r.resultado && r.resultado.tipo === 'nucleos' ? '. Ahora tienes ' + num(perfil.nucleos || 0) + ' núcleos.' : '.') + (r.repetible ? ' Este código lo puedes volver a canjear cuando quieras.' : '') });
     pintar();
   }
 
@@ -207,11 +209,26 @@
   const aliensNivel = N => { const c = {}; for (const o of N.oleadas) for (const [a, n] of Object.entries(o.aliens)) c[a] = (c[a] || 0) + n; if (C.ALIENS.nave && c.nave) c.mini = c.mini || 0; return c; };
   const aliensNuevos = N => { const antes = new Set(C.NIVELES.filter(x => x.id < N.id).flatMap(x => Object.keys(aliensNivel(x)))); return Object.keys(aliensNivel(N)).filter(a => !antes.has(a)); };
   const imagenAlien = a => 'arte_personajes/' + (C.archivoAlien ? C.archivoAlien(a) : 'alien_' + a) + '.png';
+  // 0.6 · aliens con arte prestado (Lodoso, Brumoso, Hidra): el mismo color que en batalla con un filtro CSS
+  const filtroAlien = (nodo, a) => { if (nodo) nodo.style.filter = ((C.ALIENS[a] || {}).filtro) || ''; };
+  // 0.6 · clima: ficha (icono + nombre + efectos) para la Ayuda, la pre-batalla y el aviso al empezar
+  const climaDe = N => (C.climaDe ? C.climaDe(N) : null);
+  function fichaClima(id, { completa = true } = {}) {
+    const k = C.CLIMAS[id], l = C.textosClima(id);
+    return el('div', { class: 'ficha-clima clima-' + id, id: 'ficha-clima-' + id },
+      el('div', { class: 'ficha-clima-cab' }, icono(k.icono || 'clima_' + id, 'ico-clima'), el('strong', { text: k.nombre, style: 'color:' + (k.color || '#FFF6E5') })),
+      el('p', { text: k.resumen }), completa ? el('ul', {}, l.map(t => el('li', { text: t }))) : null);
+  }
+  async function avisoClimaInicio(N) {
+    const id = climaDe(N); if (!id) return true;
+    return dialogo({ titulo: 'Clima: ' + C.CLIMAS[id].nombre, contenido: el('div', { id: 'aviso-clima' }, fichaClima(id), el('p', { class: 'nota', text: 'Lo tienes explicado en Ayuda → Climas. Toca la ficha del clima durante la batalla para recordarlo.' })),
+      botones: [{ texto: '¡A luchar!', valor: true, tipo: 'principal', id: 'dlg-clima-ok' }], clase: 'dialogo-clima' });
+  }
   // Ficha de un alien: vida, velocidad, qué hace y a qué clase de Monster pega más («contra»; 0.5: todos los aliens son neutros de tipo)
   function fichaAlien(clase) {
     const d = C.ALIENS[clase]; if (!d) return;
     const contra = Object.entries(d.contra || {}), cont = el('div', { class: 'ficha-alien', id: 'ficha-alien' },
-      el('img', { src: 'img/personajes/' + (C.archivoAlien ? C.archivoAlien(clase) : 'alien_' + clase) + '.png', alt: '', class: 'ficha-alien-img' }),
+      el('img', { src: 'img/personajes/' + (C.archivoAlien ? C.archivoAlien(clase) : 'alien_' + clase) + '.png', alt: '', class: 'ficha-alien-img', style: d.filtro ? 'filter:' + d.filtro : null }),
       el('p', { text: d.texto || '' }),
       el('p', { text: 'Vida ' + num(d.pv) + (d.casco ? ' + casco ' + num(d.casco) : '') + (d.escudo ? ' + escudo ' + num(d.escudo) : '') + ' · Velocidad ' + decimal(d.vel * 10) + (d.vuela ? ' · Vuela' : '') + (d.jefe ? ' · JEFE' : '') }),
       el('p', { class: 'ficha-contra', id: 'ficha-contra', text: contra.length ? 'Pega más fuerte a: ' + contra.map(([r, k]) => (C.ROLES[r] || r) + ' (×' + decimal(k) + ')').join(', ') + '.' : 'Neutro: hace el mismo daño a todos los Monster.' }));
@@ -278,8 +295,9 @@
       if (nd) { mk.style.left = (nd.J.centro[0] - 42) + 'px'; mk.style.top = (nd.J.centro[1] + mkDy * nd.J.tam[1] / ej.h) + 'px'; }
       const ca = aliensNivel(N), lista = Object.keys(ca).sort((a, b) => ca[b] - ca[a]), nuevos = aliensNuevos(N);
       L.texto('panel_nivel_titulo', 'Nivel ' + N.id + (N.jefe ? ' · Jefe' : ''));
-      L.texto('panel_nivel_info', N.oleadas.length + ' oleadas · ' + N.nombre);
-      for (let k = 1; k <= 3; k++) { const a = lista[k - 1]; L.ocultar('panel_nivel_alien_' + k, !a); if (a) { L.img('panel_nivel_alien_' + k, imagenAlien(a)); L.clic('panel_nivel_alien_' + k, () => fichaAlien(a), 'ficha-alien-' + k); } }
+      L.texto('panel_nivel_info', N.oleadas.length + ' oleadas · ' + N.nombre + (climaDe(N) ? ' · ' + C.CLIMAS[climaDe(N)].nombre : ''));
+      L.nodo.dataset.clima = climaDe(N) || '';
+      for (let k = 1; k <= 3; k++) { const a = lista[k - 1]; L.ocultar('panel_nivel_alien_' + k, !a); if (a) { L.img('panel_nivel_alien_' + k, imagenAlien(a)); filtroAlien(L.el('panel_nivel_alien_' + k), a); L.clic('panel_nivel_alien_' + k, () => fichaAlien(a), 'ficha-alien-' + k); } }
       L.texto('panel_nivel_nuevo', nuevos.length ? 'Nuevo: ' + nuevos.map(a => C.ALIENS[a].nombre.replace(/^Alien /, '')).join(', ') : (PR.nivelSuperado(perfil, N.id) ? 'Estrellas: ' + PR.estrellasNivel(perfil, N.id) + '/3 · repite para ganar más' : ''));
       document.querySelectorAll('.nivel-nodo').forEach(n => n.classList.toggle('elegido', n.id === 'nivel-' + N.id));
     };
@@ -340,19 +358,22 @@
   const HG = () => C.HABILIDADES_GLOBALES || {};
   // Pre-batalla (también la del modo infinito): equipo, dificultad (Normal/Difícil) y habilidades globales (máx. C.GLOBALES_MAX)
   function mazo(m, idNivel) {
-    const inf = (idNivel || nivelActual) === 'infinito', N = inf ? C.nivelInfinito() : C.NIVELES.find(n => n.id === (idNivel || nivelActual)), t = PR.tamMazo(perfil); nivelActual = inf ? 'infinito' : N.id;
+    const inf = (idNivel || nivelActual) === 'infinito', tor = (idNivel || nivelActual) === 'torre', esp = inf || tor;   // 0.7: tor = planta de la torre
+    const plantaT = tor ? PR.estadoTorre(perfil).actual : null; if (tor && !plantaT) { pantalla = 'torre'; return pintar(); }
+    const N = inf ? nivelInf() : tor ? C.nivelTorre(plantaT, PR.estadoTorre(perfil).semana) : C.NIVELES.find(n => n.id === (idNivel || nivelActual)), t = PR.tamMazo(perfil); nivelActual = inf ? 'infinito' : tor ? 'torre' : N.id;
     if (!mazoTemp) mazoTemp = perfil.mazo.filter(id => perfil.coleccion[id].desbloqueado).slice(0, t.max);
     while (mazoTemp.length < t.min) { const libre = PR.desbloqueados(perfil).find(id => !mazoTemp.includes(id)); if (!libre) break; mazoTemp.push(libre); }
-    const L = LZ.crear('prebatalla').montar(m);
-    cabecera(L, (inf ? 'Modo infinito' : 'Nivel ' + N.id) + ' · Prepara tu equipo');
+    // 0.8.1 · el evento Monster infinito usa el fondo de destrucción también en la pre-batalla (desenfocado)
+    const L = LZ.crear('prebatalla', (inf && N.fondo) ? { fondo: { f: 'img/fondos/' + N.fondo + '.jpg' }, desenfocar: true } : undefined).montar(m);
+    cabecera(L, (inf ? (eventoInf ? N.nombre : 'Modo infinito') : tor ? 'Torre · planta ' + plantaT : 'Nivel ' + N.id) + ' · Prepara tu equipo');
     L.texto('panel_coleccion_titulo', 'Tus Monster').texto('panel_coleccion_ayuda', 'Toca para añadir o quitar · máx. ' + t.max);
     const ids = ordenMonster(); repartirCartas(L, 'carta_', ids, 'm_', 'panel_coleccion');
     // enemigos del nivel (los 3 más numerosos) y etiqueta «¡Nuevo!»; tocar un alien abre su ficha
-    const ca = aliensNivel(N), lista = Object.keys(ca).sort((a, b) => ca[b] - ca[a]), nuevos = inf ? [] : aliensNuevos(N);
+    const ca = aliensNivel(N), lista = Object.keys(ca).sort((a, b) => ca[b] - ca[a]), nuevos = esp ? [] : aliensNuevos(N);
     const huecos = ['enemigo_rapido', 'enemigo_blindado', 'enemigo_volador'];
     huecos.forEach((h, k) => {
       const a = lista[k], f = L.def(h + '_fondo'), im = L.el(h); L.ocultar(h, !a); if (!a) return;
-      L.img(h, imagenAlien(a)); if (f && im) Object.assign(im.style, { left: (f.x + 14) + 'px', top: (f.y + 16) + 'px', width: (f.w - 28) + 'px', height: '140px' });
+      L.img(h, imagenAlien(a)); filtroAlien(im, a); if (f && im) Object.assign(im.style, { left: (f.x + 14) + 'px', top: (f.y + 16) + 'px', width: (f.w - 28) + 'px', height: '140px' });
       L.texto(h + '_cantidad', inf ? '' : '×' + ca[a]);
       if (L.el(h + '_fondo')) L.clic(h + '_fondo', () => fichaAlien(a), 'enemigo-' + (k + 1));
     });
@@ -363,10 +384,19 @@
     L.ocultar('recompensa_fragmento_icono').ocultar('recompensa_fragmento_txt');
     // el layout trae 5 cartas de equipo + un hueco vacío: el 6.º hueco se clona del 5.º (equipo de 6)
     for (let k = 2; k <= 6; k++) if (!L.def('equipo_' + k) && L.def('equipo_' + (k - 1))) { const a = L.def('equipo_' + (k - 1)), b = L.def('equipo_' + k + '_hueco'); L.clonar('equipo_' + (k - 1), 'equipo_' + k, b ? b.x - a.x : 150, 0); if (b) L.quitar('equipo_' + k + '_hueco'); }
+    // 0.6 · clima del nivel (arriba a la derecha del panel de enemigos); tocarlo explica sus efectos
+    const idClima = esp ? null : climaDe(N);
+    if (idClima) {
+      const kc = C.CLIMAS[idClima];
+      L.anadir({ id: 'clima_icono', tipo: 'imagen', recurso: 'img/iconos/' + (kc.icono || 'clima_' + idClima) + '.png', x: 1560, y: 164, w: 52, h: 52 });
+      L.anadir({ id: 'clima_txt', tipo: 'texto', texto: 'Clima: ' + kc.nombre, x: 1618, y: 174, w: 250, h: 36, fuente: 'Fredoka 700', tam: 28, color: kc.color || '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'izquierda' });
+      const ver = () => dialogo({ titulo: 'Clima: ' + kc.nombre, contenido: fichaClima(idClima) });
+      L.clic('clima_icono', ver, 'btn-clima').clic('clima_txt', ver, 'btn-clima-txt');
+    }
     // Dificultad (no en el infinito: su récord es único)
-    let dif = inf ? 'normal' : (perfil.dificultad === 'dificil' ? 'dificil' : 'normal');
+    let dif = esp ? 'normal' : (perfil.dificultad === 'dificil' ? 'dificil' : 'normal');
     const DF = C.DIFICULTAD;
-    if (!inf) {
+    if (!esp) {
       L.anadir({ id: 'dif_titulo', tipo: 'texto', texto: 'Dificultad', x: 1270, y: 572, w: 300, h: 34, fuente: 'Titan One', tam: 30, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'izquierda' });
       L.anadir({ id: 'dif_normal', tipo: 'imagen', recurso: 'img/ui/btn_normal.png', x: 1270, y: 612, w: 280, h: 102 });
       L.anadir({ id: 'dif_dificil', tipo: 'imagen', recurso: 'img/ui/btn_dificil.png', x: 1580, y: 612, w: 280, h: 102 });
@@ -374,7 +404,7 @@
       L.clic('dif_normal', () => { dif = 'normal'; repintar(); }, 'dif-normal').clic('dif_dificil', () => { dif = 'dificil'; repintar(); }, 'dif-dificil');
     }
     // Habilidades globales: 3 huecos; tocar abre la lista
-    const yG = inf ? 600 : 752, maxG = C.GLOBALES_MAX || 3;
+    const yG = esp ? 600 : 752, maxG = C.GLOBALES_MAX || 3;
     L.anadir({ id: 'glob_titulo', tipo: 'texto', texto: 'Habilidades globales', x: 1270, y: yG, w: 340, h: 30, fuente: 'Titan One', tam: 26, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'izquierda' });
     for (let k = 1; k <= maxG; k++) {
       L.anadir({ id: 'glob_' + k, tipo: 'pieza', pieza: 'ui_hueco_equipo', x: 1270 + (k - 1) * 104, y: yG + 36, w: 92, h: 92 });
@@ -411,8 +441,8 @@
       L.texto('equipo_titulo', 'Equipo ' + mazoTemp.length + '/' + t.max);
       L.desactivar('boton_luchar', !!PR.validarMazo(perfil, mazoTemp));
       const D = DF[dif] || DF.normal;
-      L.texto('recompensa_moneda_txt', inf ? 'por oleada' : num(Math.round((PR.nivelSuperado(perfil, N.id) ? N.dinero.repetir : N.dinero.primera) * (D.oro || 1))));
-      if (!inf) {
+      L.texto('recompensa_moneda_txt', inf ? 'por oleada' : tor ? C.textoPremio(C.TORRE.premios[plantaT], true) + (C.TORRE.premios[plantaT].cofre ? '' : '') : num(Math.round((PR.nivelSuperado(perfil, N.id) ? N.dinero.repetir : N.dinero.primera) * (D.oro || 1))));
+      if (!esp) {
         L.img('dif_normal', 'img/ui/btn_normal' + (dif === 'normal' ? '_pulsado' : '') + '.png').img('dif_dificil', 'img/ui/btn_dificil' + (dif === 'dificil' ? '_pulsado' : '') + '.png');
         L.el('dif_normal').classList.toggle('elegido', dif === 'normal'); L.el('dif_dificil').classList.toggle('elegido', dif === 'dificil');
         L.el('dif_normal').dataset.elegido = dif === 'normal'; L.el('dif_dificil').dataset.elegido = dif === 'dificil';
@@ -424,33 +454,39 @@
       L.texto('glob_elegir_txt', elegidas.length ? 'Cambiar (' + elegidas.length + '/' + maxG + ')' : 'Elegir');
     };
     for (const id of ids) L.clic('m_' + id, () => {
-      if (!perfil.coleccion[id].desbloqueado) return toast('Consigue a ' + C.MONSTER[id].nombre + ' en los sobres');
+      if (!perfil.coleccion[id].desbloqueado) return toast('Consigue a ' + C.MONSTER[id].nombre + (C.MONSTER[id].exclusivo ? ' en la torre (planta ' + plantaMonsterTorre(id) + ')' : ' en los sobres'));
       const i = mazoTemp.indexOf(id); if (i >= 0) mazoTemp.splice(i, 1); else if (mazoTemp.length < t.max) mazoTemp.push(id); else return toast('Como mucho ' + t.max + ' Monster');
       repintar(); }, 'mazo-' + id);
     for (let k = 1; k <= 6; k++) L.clic('equipo_' + k, () => { const id = mazoTemp[k - 1]; if (id) { mazoTemp.splice(k - 1, 1); repintar(); } }, 'equipo-' + k);
     L.texto('boton_luchar_texto', '¡A luchar!').clic('boton_luchar', async () => {
       const mot = PR.validarMazo(perfil, mazoTemp); if (mot) return toast(mot);
-      perfil.mazo = mazoTemp.slice(); if (!inf) perfil.dificultad = dif; await guardar(); empezarBatalla(inf ? 'infinito' : N.id);
+      perfil.mazo = mazoTemp.slice(); if (!esp) perfil.dificultad = dif; await guardar();
+      if (!esp && climaDe(N) && !(await avisoClimaInicio(N))) return;   // 0.6 · aviso del clima antes de empezar
+      empezarBatalla(inf ? 'infinito' : tor ? 'torre' : N.id);
     }, 'btn-empezar');
     repintar();
   }
 
   // ---------- batalla ----------
-  function empezarInfinito() {
+  // 0.8 · evento temporal «Monster infinito»: el infinito de siempre con el jefe de la semana (C.JEFES_EVENTO_INFINITO, cambia cada lunes)
+  let eventoInf = false;
+  const nivelInf = () => eventoInf ? C.nivelEventoInfinito(PR.semanaLocal()) : C.nivelInfinito();
+  function empezarInfinito(evento = false) {
     if (PR.desbloqueados(perfil).length < C.MAZO_MIN) { toast('Completa tu equipo en Colección'); return ir('coleccion'); }
-    nivelActual = 'infinito'; mazoTemp = null; ir('mazo', 'infinito');
+    eventoInf = !!evento; nivelActual = 'infinito'; mazoTemp = null; ir('mazo', 'infinito');
   }
   async function empezarBatalla(idNivel) {
-    const inf = idNivel === 'infinito', N = inf ? C.nivelInfinito() : C.NIVELES.find(n => n.id === idNivel); nivelActual = idNivel;
+    const inf = idNivel === 'infinito', tor = idNivel === 'torre', N = inf ? nivelInf() : tor ? C.nivelTorre(PR.estadoTorre(perfil).actual || 0, PR.estadoTorre(perfil).semana) : C.NIVELES.find(n => n.id === idNivel); nivelActual = idNivel;
     if (!N) return toast('Nivel no encontrado');
-    const ini = PR.empezarBatalla(perfil), dificultad = inf ? 'normal' : perfil.dificultad || 'normal'; await guardar();   // la Doble recompensa se gasta al empezar
+    const ini = PR.empezarBatalla(perfil), dificultad = inf || tor ? 'normal' : perfil.dificultad || 'normal'; await guardar();   // la Doble recompensa se gasta al empezar
     infoBatalla = { doble: ini.doble, dificultad, globales: ini.globales };
     batalla = g.MVABatalla.crear({ nivel: N, mazo: perfil.mazo.slice(), coleccion: perfil.coleccion, semilla: ESTADO.semilla !== undefined ? ESTADO.semilla : Date.now(), dificultad, globales: ini.globales });
     $('#pantalla').hidden = true; const cont = $('#juego'); cont.hidden = false; cont.innerHTML = '';
     if (ctl) ctl.destruir();
     if (g.MVASonido) g.MVASonido.tocarMusica('batalla');
     const mundo = C.MUNDOS.find(x => x.id === N.mundo) || C.MUNDOS[0];
-    ctl = g.MVAEscena.iniciar({ contenedor: cont, batalla, capturas: ESTADO.pruebas, alTerminar: terminarBatalla, alPausa: menuPausa, vibrar: ms => vibrar(ms), fondo: 'img/fondos/' + (mundo.fondo || 'fondo_mundo1') + '.jpg',
+    const archivoFondo = N.fondo || (tor ? C.TORRE.fondo : (mundo.fondo || 'fondo_mundo1'));
+    ctl = g.MVAEscena.iniciar({ contenedor: cont, batalla, capturas: ESTADO.pruebas, alTerminar: terminarBatalla, alPausa: menuPausa, vibrar: ms => vibrar(ms), fondo: 'img/fondos/' + archivoFondo + '.jpg',
       alGlobal: async id => { if ((HG()[id] || {}).tienda) { PR.consumirObjeto(perfil, id); await guardar(); } } });
   }
   function vibrar(ms) { if (perfil && perfil.ajustes && perfil.ajustes.vibracion === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (_) { } }
@@ -458,7 +494,8 @@
   // Victoria / derrota (layout_victoria · layout_derrota) encima del combate. Infinito: derrota o «Terminar y cobrar» pagan igual por oleadas superadas.
   async function terminarBatalla(res, op = {}) {
     if (res.infinito || nivelActual === 'infinito') {
-      const r = PR.terminarInfinito(perfil, Object.assign({}, res, { cobrar: !!op.cobrar, doble: infoBatalla.doble })); await guardar();
+      const ev = eventoInf ? { semana: PR.semanaLocal(), jefe: C.jefeEventoInfinito(PR.semanaLocal()) } : null;   // 0.8 · el evento guarda su récord aparte (paga igual)
+      const r = PR.terminarInfinito(perfil, Object.assign({}, res, { cobrar: !!op.cobrar, doble: infoBatalla.doble, evento: ev })); await guardar();
       const L = LZ.crear('derrota', { fondo: false });
       L.texto('cinta_texto', op.cobrar ? '¡Cobrado!' : 'Fin de la ronda').texto('subtitulo', r.superadas + ' oleadas superadas · ' + num(res.puntos || 0) + ' pts' + (r.recordOleadas || r.recordPuntos ? ' · ¡Récord!' : '') + ' · +' + num(r.dinero) + ' monedas' + (infoBatalla.doble ? ' (×2)' : '') + (r.nucleos ? ' · +' + r.nucleos + ' núcleos' : ''));
       for (let k = 1; k <= 3; k++) L.ocultar('estrella_' + k);
@@ -470,6 +507,7 @@
       if (v === 'repetir') return empezarBatalla('infinito');
       pantalla = 'inicio'; historial = []; pintar(); return;
     }
+    if (nivelActual === 'torre') return terminarTorre(res);
     const gano = res.estado === 'ganada';
     const r = PR.terminarNivel(perfil, nivelActual, gano, { tiempo: res.tiempo, matados: res.matados, estrellas: res.estrellas, colocados: res.colocados, energiaRecogida: res.energiaRecogida, habilidades: res.habilidades,
       globales: res.globales, cascos: res.cascos, escudos: res.escudos, dificultad: infoBatalla.dificultad || res.dificultad, doble: infoBatalla.doble }); await guardar();
@@ -528,7 +566,7 @@
     vib();
     const v = await capa.promesa;
     if (v === 'cobrar' && batalla) return terminarBatalla(batalla.resumen(), { cobrar: true });
-    if (v === 'salir') { salirBatalla(); if (inf) { pantalla = 'inicio'; historial = []; return pintar(); } pantalla = 'mapa'; historial = ['inicio', 'mundos']; return pintar(); }
+    if (v === 'salir') { salirBatalla(); if (inf) { pantalla = 'inicio'; historial = []; return pintar(); } if (nivelActual === 'torre') { pantalla = 'torre'; historial = ['inicio', 'modos']; return pintar(); } pantalla = 'mapa'; historial = ['inicio', 'mundos']; return pintar(); }
     if (v === 'reiniciar') return empezarBatalla(nivelActual);
     if (ctl) ctl.pausar(false);
   }
@@ -835,7 +873,7 @@
         L.clic(b, async () => { const r = PR.comprarConNucleos(perfil, o.id, q); if (!r.ok) return toast(r.motivo); await guardar(); if (g.MVASonido) g.MVASonido.efecto('ok'); toast('+' + r.n + ' fragmentos de ' + d.nombre + ' · −' + r.coste + ' núcleos'); pintar(); }, 'nucleos-' + o.id + '-' + suf);
       });
     });
-    L.anadir({ id: 'nuc_pie', tipo: 'texto', texto: 'Consigue núcleos en el modo infinito, en las misiones semanales, en los sobres y en el pase de batalla.', x: 80, y: 1030, w: 1760, h: 30, fuente: 'Fredoka 700', tam: 24, color: '#FFF6E5', alinear: 'centro' });
+    L.anadir({ id: 'nuc_pie', tipo: 'texto', texto: 'Consigue núcleos en el modo infinito, en la torre, en las misiones semanales, en los sobres, en el pase de batalla y con algunos códigos.', x: 80, y: 1030, w: 1760, h: 30, fuente: 'Fredoka 700', tam: 24, color: '#FFF6E5', alinear: 'centro' });
     contadores(L);
     const t2 = setInterval(() => { if (pantalla === 'nucleos' && !dialogoAbierto && PR.diaLocal() !== t.dia) pintar(); }, 30000); limpiezas.push(() => clearInterval(t2));
   }
@@ -1177,6 +1215,203 @@
     m.append(caja);
   }
 
+  // ======================= 0.7 · MODOS DE JUEGO Y TORRE DE LOS ALIENS =======================
+  // Layout y piezas de la pantalla de la torre (Camachin, torre/): llegan en js/arte-07.js (scripts/arte-importar-0.7.py)
+  (function () {
+    const A7 = g.MVA_ARTE07 || {}, U = g.MVA_UI;
+    if (U && A7.torre) { U.layouts.torre = A7.torre.layout; Object.assign(U.nueve, A7.torre.nueve || {}); }
+  })();
+  const plantaMonsterTorre = id => { for (let n = 1; n <= C.TORRE.plantas; n++) if ((C.TORRE.premios[n] || {}).monster === id) return n; return '?'; };
+  const fechaCorta = f => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][f.getDay()] + ' ' + f.getDate() + '/' + (f.getMonth() + 1) + ' a las ' + String(f.getHours()).padStart(2, '0') + ':' + String(f.getMinutes()).padStart(2, '0');
+  // Qué hace cada modo al tocarlo (C.MODOS). Para añadir un modo: entrada en C.MODOS + su acción aquí.
+  const MODOS_ACCION = {
+    torre: () => ir('torre'),
+    infinito: () => empezarInfinito(),
+    monster_infinito: () => empezarInfinito(true)   // 0.8 · evento temporal con el jefe de la semana
+  };
+  function modos(m) {
+    const L = LZ.crear('modos', { fondo: { f: 'img/fondos/fondo_menu.jpg' }, desenfocar: true }).montar(m);
+    const lt = (g.MVA_UI.layouts.torre || { elementos: [] }).elementos;
+    L.anadir({ id: 'velo', tipo: 'rect', x: 0, y: 0, w: 1920, h: 1080, color: '#140822', opacidad: 0.45 });
+    for (const d of lt) if (/^(cabecera|boton_atras|titulo|contador_)/.test(d.id)) L.anadir(Object.assign({}, d));
+    if (!L.def('cabecera')) { L.anadir({ id: 'cabecera', tipo: 'pieza', pieza: 'ui_panel_cabecera', '9slice': true, x: -30, y: -40, w: 1980, h: 150 }); L.anadir({ id: 'boton_atras', tipo: 'pieza', pieza: 'ui_boton_redondo_secundario_normal', x: 24, y: 20, w: 80, h: 88 }); L.anadir({ id: 'titulo', tipo: 'texto', texto: '', x: 119, y: 34, w: 585, h: 48, fuente: 'Titan One', tam: 52, color: '#FFF6E5', contorno: '#1A0A2A 5px', alinear: 'izquierda' }); }
+    cabecera(L, 'MODOS DE JUEGO');
+    const cats = PR.estadoModos(perfil);
+    cats.forEach((cat, ci) => {
+      const x0 = 80 + ci * 900, y0 = 160, w = 860;
+      L.anadir({ id: 'cat_' + cat.id, tipo: 'pieza', pieza: 'ui_panel_principal', '9slice': true, x: x0, y: y0, w, h: 860 });
+      L.anadir({ id: 'cat_' + cat.id + '_titulo', tipo: 'texto', texto: cat.nombre, x: x0, y: y0 + 34, w, h: 48, fuente: 'Titan One', tam: 46, color: '#FFD63F', contorno: '#1A0A2A 4px', alinear: 'centro' });
+      L.el('cat_' + cat.id).id = 'modos-' + cat.id;
+      if (!cat.modos.length) {
+        L.anadir({ id: 'cat_' + cat.id + '_vacio_icono', tipo: 'imagen', recurso: 'piezas/iconos/ui_icono_info.png', x: x0 + w / 2 - 60, y: y0 + 260, w: 120, h: 120 });
+        L.anadir({ id: 'cat_' + cat.id + '_vacio', tipo: 'texto', texto: 'Próximamente', x: x0, y: y0 + 410, w, h: 60, fuente: 'Titan One', tam: 56, color: '#FFF6E5', contorno: '#1A0A2A 4px', alinear: 'centro' });
+        L.anadir({ id: 'cat_' + cat.id + '_vacio_txt', tipo: 'texto', texto: (cat.vacio || '').replace(/^Próximamente:\s*/, ''), x: x0 + 80, y: y0 + 500, w: w - 160, h: 80, fuente: 'Fredoka 600', tam: 28, color: '#DCD2EB', alinear: 'centro', maxAncho: w - 160 });
+        L.el('cat_' + cat.id + '_vacio').id = 'modos-proximamente';
+      }
+      cat.modos.forEach((mo, k) => {
+        const p = 'modo_' + mo.id, y = y0 + 120 + k * 230;
+        L.anadir({ id: p, tipo: 'pieza', pieza: mo.bloqueado ? 'ui_boton_secundario_deshabilitado' : 'ui_boton_secundario_normal', '9slice': true, x: x0 + 40, y, w: w - 80, h: 200 });
+        L.anadir({ id: p + '_icono', tipo: 'imagen', recurso: 'iconos/' + mo.icono + '.png', x: x0 + 70, y: y + 36, w: 128, h: 128 });
+        L.anadir({ id: p + '_nombre', tipo: 'texto', texto: mo.nombre, x: x0 + 230, y: y + 34, w: 520, h: 44, fuente: 'Titan One', tam: 40, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'izquierda' });
+        L.anadir({ id: p + '_texto', tipo: 'texto', texto: mo.bloqueado ? '🔒 ' + (mo.desbloqueo.texto || 'Bloqueado') + ' para abrirla.' : mo.texto, x: x0 + 230, y: y + 96, w: 540, h: 70, fuente: 'Fredoka 600', tam: 26, color: mo.bloqueado ? '#FFB0B0' : '#DCD2EB', alinear: 'izquierda', maxAncho: 560 });
+        if (mo.bloqueado) L.anadir({ id: p + '_candado', tipo: 'pieza', pieza: 'torre_candado', x: x0 + 150, y: y + 110, w: 64, h: 64 });
+        if (mo.id === 'torre' && !mo.bloqueado) { const e = PR.estadoTorre(perfil); L.texto(p + '_texto', e.completa ? '¡Torre completada! Vuelve a empezar el ' + fechaCorta(e.proximoReinicio) + '.' : 'Vas por la planta ' + e.actual + ' de ' + C.TORRE.plantas + '. Se reinicia cada lunes.'); }
+        if (mo.id === 'monster_infinito' && !mo.bloqueado) { const j = C.ALIENS[C.jefeEventoInfinito(PR.semanaLocal())], e = perfil.infinitoEvento, sem = PR.semanaLocal();
+          L.texto(p + '_texto', 'Jefe de esta semana: ' + j.nombre.replace(/\s*\(jefe\)\s*$/, '') + '. Cada 5 oleadas sale el jefe. Cambia el lunes.' + (e && e.semana === sem && e.oleadas ? ' Récord: oleada ' + e.oleadas + '.' : '')); }
+        L.clic(p, () => mo.bloqueado ? toast(mo.nombre + ': ' + (mo.desbloqueo.texto || 'bloqueado') + ' para abrirla', 3200) : (MODOS_ACCION[mo.id] || (() => toast('Próximamente')))(), 'modo-' + mo.id);
+        L.el(p).dataset.bloqueado = !!mo.bloqueado;
+      });
+    });
+  }
+
+  // Pantalla de la torre (layout_torre de Camachin): lista de 30 plantas con scroll (la 1 abajo), progreso, grandes premios y «Jugar»
+  function premioPlanta(n) {   // texto e icono de la placa de cada planta
+    const r = C.TORRE.premios[n] || {}, jefe = C.TORRE.jefes.includes(n);
+    if (r.cofre) return { txt: (jefe ? 'JEFE · ' : '') + C.COFRES[r.cofre].nombre, icono: 'cofres/iconos/icono_cofre_' + r.cofre + '.png' };
+    return { txt: (jefe ? 'JEFE · ' : '') + num(r.dinero || 0) + ' monedas', icono: r.nucleos ? 'iconos/icono_nucleo.png' : 'torre/iconos/premio_monedas.png', extra: r.nucleos ? '×' + r.nucleos : '' };
+  }
+  function jugarTorre() {
+    const e = PR.estadoTorre(perfil);
+    if (!e.disponible) return toast(C.TORRE.desbloqueo.texto, 3200);
+    if (e.completa) return toast('¡Ya has llegado a la cima! La torre se reinicia el ' + fechaCorta(e.proximoReinicio), 3600);
+    if (PR.desbloqueados(perfil).length < C.MAZO_MIN) { toast('Completa tu equipo en Colección'); return ir('coleccion'); }
+    nivelActual = 'torre'; mazoTemp = null; ir('mazo', 'torre');
+  }
+  function torre(m) {
+    const e = PR.estadoTorre(perfil), T = C.TORRE, A7 = (g.MVA_ARTE07 || {}).torre || {}, lay = g.MVA_UI.layouts.torre;
+    if (!e.disponible) { toast(T.desbloqueo.texto, 3200); pantalla = 'modos'; return pintar(); }
+    if (e.reiniciada) { guardar(); setTimeout(() => toast('¡Nueva semana! La torre ha vuelto a la planta 1', 3200), 50); }
+    const L = LZ.crear('torre').montar(m); L.nodo.id = 'pantalla-torre';
+    cabecera(L, 'TORRE DE LOS ALIENS');
+    L.texto('progreso_planta', e.completa ? '¡Completada!' : 'Planta ' + e.actual + ' / ' + T.plantas);
+    const bf = L.def('progreso_barra_relleno'); if (bf) L.ancho('progreso_barra_relleno', Math.max(e.superadas ? 12 : 0, 332 * e.superadas / T.plantas));
+    L.texto('progreso_record', 'Récord: planta ' + e.mejor + (e.completas ? ' · ' + e.completas + '× cima' : ''));
+    L.texto('progreso_ayuda1', 'Se reinicia el ' + fechaCorta(e.proximoReinicio) + '.').texto('progreso_ayuda2', 'Jefes en ' + T.jefes.slice(0, -1).join(', ') + ' y ' + T.jefes[T.jefes.length - 1] + ' (cambian cada semana).');
+    if (L.el('progreso_planta')) L.el('progreso_planta').id = 'torre-planta-actual';
+    // reinicio pagando núcleos (debajo del panel de progreso)
+    L.anadir({ id: 'reiniciar', tipo: 'pieza', pieza: e.puedeReiniciar ? 'ui_boton_secundario_normal' : 'ui_boton_secundario_deshabilitado', '9slice': true, x: 60, y: 580, w: 420, h: 110 });
+    L.anadir({ id: 'reiniciar_icono', tipo: 'imagen', recurso: 'iconos/icono_nucleo.png', x: 84, y: 601, w: 68, h: 68 });
+    L.anadir({ id: 'reiniciar_txt', tipo: 'texto', texto: 'Reiniciar (' + T.costeReinicio + ')', x: 156, y: 614, w: 300, h: 40, fuente: 'Titan One', tam: 34, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'centro' });
+    L.anadir({ id: 'reiniciar_nota', tipo: 'texto', texto: 'Vuelve a la planta 1 antes del lunes', x: 60, y: 702, w: 420, h: 26, fuente: 'Fredoka 600', tam: 21, color: '#DCD2EB', contorno: '#1A0A2A 2px', alinear: 'centro' });
+    L.clic('reiniciar', async () => {
+      const e2 = PR.estadoTorre(perfil);
+      if (!e2.superadas) return toast('La torre ya está en la planta 1');
+      if ((perfil.nucleos || 0) < T.costeReinicio) return toast('Te faltan ' + (T.costeReinicio - (perfil.nucleos || 0)) + ' núcleos para reiniciar', 3000);
+      const v = await dialogo({ titulo: 'Reiniciar la torre', texto: 'Vuelves a la planta 1 y puedes ganar otra vez todos los premios. Cuesta ' + T.costeReinicio + ' núcleos (tienes ' + num(perfil.nucleos || 0) + ').', botones: [{ texto: 'Cancelar', valor: false, id: 'dlg-cancelar' }, { texto: 'Reiniciar', valor: true, tipo: 'principal', id: 'dlg-ok' }] });
+      if (!v) return; const r = PR.reiniciarTorre(perfil); if (!r.ok) return toast(r.motivo); await guardar(); toast('Torre reiniciada: ¡a por la planta 1!'); pintar();
+    }, 'btn-torre-reiniciar');
+    // grandes premios
+    const g20 = T.premios[20], g30 = T.premios[30];
+    L.texto('premio_grande_15_texto', C.COFRES[T.premios[15].cofre].nombre).texto('premio_grande_20_texto', C.COFRES[g20.cofre].nombre + ' + ' + C.MONSTER[g20.monster].nombre).texto('premio_grande_30_texto', C.COFRES[g30.cofre].nombre);
+    L.anadir({ id: 'premio_grande_30_extra', tipo: 'texto', texto: '+ ' + C.MONSTER[g30.monster].nombre + ' y título', x: 1608, y: 676, w: 230, h: 24, fuente: 'Fredoka 700', tam: 21, color: '#FFD63F', contorno: '#1A0A2A 2px', alinear: 'izquierda' });
+    for (const n of [15, 20, 30]) if (L.el('premio_grande_' + n + '_cofre')) L.clic('premio_grande_' + n + '_cofre', () => dialogo({ titulo: 'Planta ' + n, texto: C.textoPremio(T.premios[n]) + '.' }), 'torre-premio-' + n);
+    L.texto('boton_jugar_texto', e.completa ? '¡CIMA CONQUISTADA!' : '¡JUGAR PLANTA ' + e.actual + '!');
+    if (L.el('boton_jugar_texto')) L.el('boton_jugar_texto').id = 'torre-jugar-texto';
+    L.clic('boton_jugar', jugarTorre, 'btn-torre-jugar'); if (e.completa) L.desactivar('boton_jugar', true);
+    // lista de plantas (coordenadas de contenido de layout_torre.plantas; ventana y = 130…1066)
+    const sc = lay.scroll || { ventana: { x: 620, y: 130, w: 680, h: 936 }, contenido: { w: 680, h: 4064 }, paso: 136 }, V = sc.ventana, X0 = V.x - 120;
+    const plantas = lay.plantas && lay.plantas.length === T.plantas ? lay.plantas : Array.from({ length: T.plantas }, (_, i) => ({ planta: i + 1, contenido: { x: V.x, y: (T.plantas - 1 - i) * sc.paso + 8, w: 680, h: 120 } }));
+    const caja = document.createElement('div'); caja.className = 'torre-lista'; caja.id = 'torre-lista';
+    Object.assign(caja.style, { position: 'absolute', left: X0 + 'px', top: V.y + 'px', width: (V.w + 160) + 'px', height: V.h + 'px', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none', touchAction: 'pan-y' });
+    const dentro = document.createElement('div'); Object.assign(dentro.style, { position: 'relative', width: '100%', height: (sc.contenido.h + 16) + 'px' }); caja.append(dentro);
+    const riel = L.el('torre_marcador_actual'); if (riel) riel.remove();
+    const ref = L.el('torre_scroll_riel'); if (ref) L.nodo.insertBefore(caja, ref); else L.nodo.append(caja);
+    const pon = d => { const n = LZ.nodo(d); dentro.append(n); return n; };
+    let yActual = 0;
+    for (const pl of plantas) {
+      const n = pl.planta, est = e.plantas[n - 1], jefe = est.jefe, rx = pl.contenido.x - X0, ry = pl.contenido.y, pr = premioPlanta(n);
+      const pieza = est.estado === 'actual' ? 'torre_planta_actual' : jefe ? (est.estado === 'superada' ? 'torre_planta_jefe_superada' : 'torre_planta_jefe') : 'torre_planta_' + est.estado;
+      const ins = est.estado === 'actual' ? 'torre_insignia_actual' : jefe ? (est.estado === 'superada' ? 'torre_insignia_jefe_superada' : 'torre_insignia_jefe') : 'torre_insignia_' + est.estado;
+      if (est.estado === 'actual') { pon({ id: 'tp_brillo', tipo: 'pieza', pieza: 'torre_planta_actual_brillo', x: rx - 30, y: ry - 30, w: 740, h: 180 }).classList.add('torre-brillo'); yActual = ry; }
+      const placa = pon({ id: 'tp_' + n, tipo: 'pieza', pieza, '9slice': true, x: rx, y: ry, w: 680, h: 120 });
+      placa.id = 'torre-planta-' + n; placa.dataset.estado = est.estado; placa.dataset.jefe = jefe; if (est.jefeTorre) placa.dataset.jefeNombre = est.jefeTorre.nombre; placa.setAttribute('role', 'button'); placa.classList.add('l-boton');
+      placa.onclick = () => est.estado === 'actual' ? jugarTorre() : dialogo({ titulo: 'Planta ' + n + (jefe ? ' · jefe' : ''), texto: (est.jefeTorre ? 'Jefe de esta semana: ' + est.jefeTorre.nombre + ' (' + est.jefeTorre.mundoNombre + '), más fuerte que en su mundo. ' : '') + (est.estado === 'superada' ? 'Superada esta semana. ' : est.estado === 'bloqueada' ? 'Supera antes la planta ' + (n - 1) + '. ' : '') + 'Premio: ' + C.textoPremio(T.premios[n]) + '.' });
+      const pasa = d => { const x = pon(d); x.classList.add('l-pasa'); return x; };
+      pasa({ id: 'tp_' + n + '_ins', tipo: 'pieza', pieza: ins, x: rx + 22, y: ry + 15, w: 84, h: 84 });
+      pasa({ id: 'tp_' + n + '_num', tipo: 'texto', texto: String(n), x: rx + 22, y: ry + 40, w: 84, h: 35, fuente: 'Titan One', tam: 36, color: '#FFF6E5', contorno: '#1A0A2A 4px', alinear: 'centro' });
+      pasa({ id: 'tp_' + n + '_tit', tipo: 'texto', texto: 'Planta ' + n, x: rx + 121, y: ry + 25, w: 200, h: 32, fuente: 'Titan One', tam: 32, color: est.estado === 'bloqueada' ? '#C9C2D6' : '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'izquierda' });
+      pasa({ id: 'tp_' + n + '_pre', tipo: 'texto', texto: est.jefeTorre ? 'Jefe: ' + est.jefeTorre.nombre : pr.txt, x: rx + 122, y: ry + 69, w: 220, h: 22, fuente: 'Fredoka 700', tam: 23, color: '#FFECA0', contorno: '#1A0A2A 2px', alinear: 'izquierda' });
+      pasa({ id: 'tp_' + n + '_hueco', tipo: 'pieza', pieza: 'torre_premio_hueco', x: rx + 342, y: ry + 11, w: 92, h: 92 });
+      pasa({ id: 'tp_' + n + '_icono', tipo: 'imagen', recurso: pr.icono, x: rx + 349, y: ry + 18, w: 78, h: 78 });
+      if (pr.extra) pasa({ id: 'tp_' + n + '_extra', tipo: 'texto', texto: pr.extra, x: rx + 380, y: ry + 76, w: 60, h: 26, fuente: 'Titan One', tam: 24, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'derecha' });
+      if (est.estado === 'superada') pasa({ id: 'tp_' + n + '_check', tipo: 'pieza', pieza: 'torre_check', x: rx + 558, y: ry + 28, w: 64, h: 64 });
+      else if (est.estado === 'bloqueada') pasa({ id: 'tp_' + n + '_candado', tipo: 'pieza', pieza: 'torre_candado', x: rx + 562, y: ry + 32, w: 56, h: 56 });
+      else {
+        const b = pon({ id: 'tp_' + n + '_subir', tipo: 'pieza', pieza: 'ui_boton_primario_normal', '9slice': true, x: rx + 474, y: ry + 17, w: 170, h: 86 });
+        b.id = 'torre-subir'; b.classList.add('l-boton'); b.onclick = ev => { ev.stopPropagation(); jugarTorre(); };
+        pasa({ id: 'tp_' + n + '_subir_txt', tipo: 'texto', texto: '¡Subir!', x: rx + 488, y: ry + 43, w: 142, h: 34, fuente: 'Titan One', tam: 30, color: '#FFF6E5', contorno: '#1A0A2A 3px', alinear: 'centro' });
+        pasa({ id: 'tp_marcador', tipo: 'pieza', pieza: 'torre_marcador_actual', x: rx - 98, y: ry + 12, w: 84, h: 84 }).classList.add('torre-marcador');
+      }
+    }
+    // scroll: centrar la planta actual (o la cima) y mover el tirador del riel de Camachin
+    const maxS = Math.max(1, dentro.offsetHeight - V.h || (sc.contenido.h + 16 - V.h)), dt = L.def('torre_scroll_tirador'), dr = L.def('torre_scroll_riel');
+    const tirador = () => { const t = L.el('torre_scroll_tirador'); if (t && dt && dr) t.style.top = (dr.y + (dr.h - dt.h) * Math.min(1, caja.scrollTop / maxS)) + 'px'; };
+    caja.addEventListener('scroll', tirador, { passive: true });
+    requestAnimationFrame(() => { caja.scrollTop = Math.max(0, (e.completa ? 0 : yActual) - V.h / 2 + 60); tirador(); });
+    if (!document.getElementById('estilo-torre')) document.head.append(el('style', { id: 'estilo-torre', text: '.torre-lista::-webkit-scrollbar{display:none}.torre-brillo{animation:torreLate 1.6s ease-in-out infinite}@keyframes torreLate{0%,100%{opacity:.6}50%{opacity:1}}.torre-marcador{animation:torreBota 1.2s ease-in-out infinite}@keyframes torreBota{0%,100%{transform:translateX(0)}50%{transform:translateX(-8px)}}' }));
+  }
+
+  // Cofre (arte de Camachin): animación de apertura @2x; en el fotograma de evento aparece lo que trae
+  async function abrirCofre(rz, items) {
+    const info = ((g.MVA_ARTE07 || {}).cofres || {})[rz] || {};
+    const zona = el('div', { class: 'cofre-zona', id: 'cofre-zona', 'data-rareza': rz, style: 'position:relative;width:min(360px,36vh);height:min(360px,36vh);margin:0 auto' });
+    const lista = el('div', { class: 'cofre-premios', id: 'cofre-premios', style: 'opacity:0;transition:opacity .35s;text-align:center;font-weight:700;margin-top:6px;color:#FFECA0;font-size:1.1em' }, items.map(textoItemTorre).map(t => el('div', { text: t })));
+    const caja = el('div', { class: 'cofre-caja' }, zona, lista);
+    const p = dialogo({ titulo: C.COFRES[rz].nombre, contenido: caja, clase: 'dialogo-cofre', botones: [{ texto: '¡Recoger!', valor: true, tipo: 'principal', id: 'cofre-ok' }] });
+    if (g.MVASonido) g.MVASonido.efecto('ok');
+    const cv = await animarAtlas(zona, 'img/cofres/cofre_' + rz + '_apertura@2x', { fps: info.fps || 12, evento: info.evento != null ? info.evento : 5, id: 'cofre-anim', alEvento: () => { lista.style.opacity = 1; zona.dataset.abierto = 'true'; } });
+    if (!cv) { zona.append(el('img', { src: 'img/cofres/cofre_' + rz + '_abierto@2x.png', alt: '' })); lista.style.opacity = 1; zona.dataset.abierto = 'true'; }
+    lista.style.opacity = 1; zona.dataset.abierto = 'true'; zona.dataset.terminado = 'true';
+    return p;
+  }
+  function textoItemTorre(it) {
+    if (it.tipo === 'dinero') return '+' + num(it.n) + ' monedas';
+    if (it.tipo === 'nucleos') return '+' + it.n + (it.n === 1 ? ' núcleo alien' : ' núcleos alien');
+    if (it.tipo === 'objeto') return '+' + it.n + ' ' + nombreObjeto(it.id);
+    if (it.tipo === 'monster') return it.nuevo ? '¡Nuevo Monster: ' + C.MONSTER[it.id].nombre + '!' : C.MONSTER[it.id].nombre + ' (repetido): +' + it.fragmentos + ' fragmentos';
+    if (it.tipo === 'titulo') return it.nuevo ? 'Título «' + it.nombre + '»' : 'Título «' + it.nombre + '» (ya lo tenías)';
+    return it.texto || '';
+  }
+  const iconoItemTorre = it => it.tipo === 'dinero' ? '05_iconos/icono_moneda.png' : it.tipo === 'nucleos' ? 'iconos/icono_nucleo.png' : it.tipo === 'objeto' ? 'img/iconos/hab_' + it.id + '.png' : it.tipo === 'monster' ? 'arte_personajes/monster_' + it.id + '.png' : 'torre/iconos/premio_corona.png';
+  // Final de una planta: premio (con cofre si toca) y victoria/derrota con «Siguiente planta» o «Reintentar»
+  async function terminarTorre(res) {
+    const gano = res.estado === 'ganada', planta = PR.estadoTorre(perfil).actual;
+    const r = PR.terminarTorre(perfil, planta, gano, { matados: res.matados, colocados: res.colocados, habilidades: res.habilidades, globales: res.globales, cascos: res.cascos, escudos: res.escudos, energiaRecogida: res.energiaRecogida });
+    await guardar();
+    if (!r.ok) { toast(r.motivo); salirBatalla(); pantalla = 'torre'; historial = ['inicio', 'modos']; return pintar(); }
+    if (gano && r.cofre) await abrirCofre(r.cofre, r.items);
+    const L = LZ.crear(gano ? 'victoria' : 'derrota', { fondo: false });
+    const premios = gano ? r.items.filter(it => !(it.tipo === 'titulo' && !it.nuevo)).map((it, k) => ({ icono: iconoItemTorre(it), txt: it.tipo === 'monster' ? C.MONSTER[it.id].nombre : it.tipo === 'titulo' ? 'Título' : '×' + num(it.n), id: 'res-torre-' + k, nombre: it.tipo === 'dinero' ? 'Monedas' : it.tipo === 'nucleos' ? 'Núcleos' : it.tipo === 'objeto' ? nombreObjeto(it.id) : it.tipo === 'monster' ? (it.nuevo ? '¡Nuevo!' : '+' + it.fragmentos + ' frag.') : 'Conquistador' }))
+      .concat([{ icono: 'piezas/iconos/ui_icono_pase.png', txt: '+' + r.xp + ' XP', id: 'res-xp', nombre: 'Pase' }]) : [];
+    const huecos = L.defs.filter(d => /^recompensa_\d$/.test(d.id)).map(d => d.id);
+    if (huecos.length && huecos.length < premios.length) { const ult = huecos[huecos.length - 1]; for (let k = huecos.length; k < premios.length; k++) { L.clonar(ult, 'recompensa_' + (k + 1), (k - huecos.length + 1) * 174, 0); huecos.push('recompensa_' + (k + 1)); } }
+    const ancho = 174, x0 = 960 - (Math.min(premios.length, huecos.length) * ancho - 24) / 2;
+    huecos.forEach((h, k) => {
+      if (k >= premios.length) return L.ocultar(h);
+      const dx = x0 + k * ancho - L.def(h).x; for (const n of L.grupo(h)) n.style.left = (parseFloat(n.style.left) + dx) + 'px';
+      L.img(h + '_icono', premios[k].icono).texto(h + '_txt', premios[k].txt).texto(h + '_nombre', premios[k].nombre); if (L.el(h + '_txt')) L.el(h + '_txt').id = premios[k].id;
+    });
+    for (let k = 1; k <= 3; k++) L.ocultar('estrella_' + k);
+    if (gano) {
+      L.texto('cinta_texto', r.completa ? '¡Cima!' : '¡Planta superada!').texto('subtitulo', 'Torre · planta ' + planta + (r.completa ? ' · ¡Eres Conquistador de la torre!' : '')).texto('recompensas_titulo', 'Premio de la planta');
+      L.texto('boton_siguiente_texto', 'Siguiente'); L.ocultar('boton_siguiente', !r.siguiente); L.ocultar('boton_repetir');
+      if (L.el('rayos')) L.el('rayos').classList.add('gira');
+    } else {
+      L.texto('cinta_texto', 'Derrota').texto('subtitulo', 'Torre · planta ' + planta + ': ¡los aliens han llegado a la base!').texto('consejo', 'Puedes reintentar la planta todas las veces que quieras. Sube de nivel a tus Monster o cambia el equipo.').texto('boton_reintentar_texto', 'Reintentar');
+    }
+    const capa = capaLienzo(L, { alAtras: () => capa.cerrar('torre') });
+    L.nodo.id = gano ? 'res-victoria' : 'res-derrota'; L.nodo.dataset.torre = planta;
+    if (L.el('boton_menu_texto')) L.texto('boton_menu_texto', 'Torre');
+    L.clic('boton_menu', () => capa.cerrar('torre'), 'res-mapa');
+    if (gano) L.clic('boton_siguiente', () => capa.cerrar('siguiente'), 'res-siguiente'); else L.clic('boton_reintentar', () => capa.cerrar('repetir'), 'res-repetir');
+    const v = await capa.promesa;
+    salirBatalla();
+    if (v === 'repetir') return empezarBatalla('torre');
+    historial = ['inicio', 'modos', 'torre'];
+    if (v === 'siguiente') { mazoTemp = null; nivelActual = 'torre'; pantalla = 'mazo'; return pintar('torre'); }
+    historial = ['inicio', 'modos']; pantalla = 'torre'; pintar();
+  }
+
   // ---------- información y acerca de (texto) ----------
   function info(m) {
     const tabla = el('table', { class: 'tabla-tipos' }, el('tr', {}, el('th', { text: 'Ataca ↓ · Defiende →' }), Object.keys(C.TIPOS).map(t => el('th', {}, icono('icono_tipo_' + t), ' ' + C.TIPOS[t].nombre))),
@@ -1192,10 +1427,25 @@
       el('p', { text: 'Roles: a distancia (dispara por su carril), muro (frena y recupera vida poco a poco si no le pegan), cuerpo a cuerpo, área (daña a varios) y apoyo (genera energía). Los voladores solo reciben daño de los de distancia y área.' }),
       el('p', { text: 'Estrellas: 3 si no pierdes ningún Monster, 2 si pierdes pocos y 1 si ganas por los pelos.' }),
       el('p', { text: 'Objetos de la tienda (uno de cada por partida): Muro de emergencia (un muro aparece en el carril más peligroso durante ' + C.HABILIDADES_GLOBALES.muro_emergencia.duracion + ' s) y Refuerzos (recarga al momento todas tus cartas y te da +' + C.HABILIDADES_GLOBALES.refuerzos.energia + ' de energía). También Reanimar y Doble recompensa.' }),
-      el('p', { text: 'Núcleos alien: se ganan en el modo infinito, en las misiones semanales, en los sobres y en el pase. En Tienda → Núcleos compras fragmentos de 3 Monster que cambian cada día (1, 2 o 4 núcleos según rareza, máximo ' + C.NUCLEOS.tienda.maxPorDia + ' por Monster y día). En Tienda → Mi inventario ves todo lo que tienes.' }),
-      el('p', { text: 'Códigos: en el menú, «Código» canjea códigos de regalo (cada uno, una vez por partida). En Colección, «Comparar Monster» pone dos Monster lado a lado a cualquier nivel, y en la ficha de cada Monster, «Habilidad» explica su habilidad especial con números.' }),
+      el('p', { text: 'Núcleos alien: se ganan en el modo infinito, en la torre, en las misiones semanales, en los sobres y en el pase. En Tienda → Núcleos compras fragmentos de 3 Monster que cambian cada día (1, 2 o 4 núcleos según rareza, máximo ' + C.NUCLEOS.tienda.maxPorDia + ' por Monster y día). En Tienda → Mi inventario ves todo lo que tienes.' }),
+      el('p', { text: 'Códigos: en el menú, «Código» canjea códigos de regalo (casi todos, una vez por partida; alguno, como el de núcleos, se puede repetir). En Colección, «Comparar Monster» pone dos Monster lado a lado a cualquier nivel, y en la ficha de cada Monster, «Habilidad» explica su habilidad especial con números.' }),
       el('h2', { text: 'Tabla de tipos (entre Monster; los aliens son neutros)' }), tabla,
-      el('h2', { text: 'Sobres, fragmentos y mejoras' }),
+      el('h2', { id: 'ayuda-climas', text: 'Climas' }),
+      el('p', { text: 'Desde el Mundo 5 algunos niveles tienen clima. Se ve en el mapa y antes de la batalla, se avisa al empezar y en la batalla hay una ficha abajo a la derecha que lo recuerda. Cada clima cambia la partida así:' }),
+      el('div', { class: 'lista-climas', id: 'lista-climas' }, Object.keys(C.CLIMAS).map(id => fichaClima(id))),
+      el('p', { text: 'Niveles con clima: ' + Object.keys(C.CLIMAS).map(id => C.CLIMAS[id].nombre + ' (' + C.NIVELES.filter(n => n.clima === id).map(n => n.id).join(', ') + ')').join(' · ') + '. El modo infinito no tiene clima.' }),
+      el('p', { text: 'Habilidad global «' + C.HABILIDADES_GLOBALES.claro_sol.nombre + '» (se gana al vencer a la Hidra del Pantano, nivel 60): ' + C.HABILIDADES_GLOBALES.claro_sol.texto }),
+      el('p', { text: 'Aliens del Pantano: el Lodoso se cura solo con lluvia o tormenta y el Brumoso esquiva disparos (más con niebla); contra ellos van bien los Monster de área y el cuerpo a cuerpo.' }),
+      el('p', { id: 'ayuda-pantano-07', text: 'Más aliens del Pantano: Chupón (rápido, se cura al morder), Mosquitón (vuela bajo: se salta el primer Monster que encuentra) y Setóxico (lento; al morir deja un charco que hace atacar más lento a tus Monster, salvo a Musgón). Monster nuevos: Farolillo (su «Luz del claro» despeja la niebla y la ceniza en 3×3, ahí Brumoso no esquiva y los aliados afinan +15 %), Ranazo (Lengüetazo; con lluvia ataca un 20 % más rápido) y Musgón (tanque inmune al barro; Raíces inmoviliza una fila 2 s). Tienen 3 etapas (como los de la 0.5). Se consiguen al ganar por primera vez los niveles 53, 55 y 58, y después salen en sobres.' }),
+      el('p', { id: 'ayuda-volcan', text: 'El Mundo 7, Las Calderas (niveles 61–70), trae la Lluvia de ceniza (tapa el fondo del campo, como la niebla) y la Erupción (caen meteoritos que se avisan en la casilla, como los rayos). Aliens: Magmito (deja fuego en la casilla que pisa y quema a los Monster que haya), Cenizo (escudo de ceniza que el agua rompe enseguida), Fumarolo (lento y con mucha vida; su cortina de humo impide apuntar a distancia a los aliens de su fila: ahí van bien los de área, los muros y el cuerpo a cuerpo) y el jefe Gólem de Magma, que al 50 % de vida se parte en 2 Magmitos grandes. Monster nuevos, con 3 etapas: Brasa (tanque de obsidiana inmune al fuego; Muro de obsidiana bloquea su fila 4 s, nivel 63), Geyserín (agua de área: apaga el fuego y su Chorro de vapor rompe de un golpe el escudo de Cenizo, nivel 66) y Salamandrín (fuego; inmune a las llamas y a la ceniza, y la primera vez que cae renace a los 2 s con media vida, nivel 68). Al vencer al Gólem ganas la habilidad global «' + C.HABILIDADES_GLOBALES.lluvia_lava.nombre + '».' }),
+      el('p', { id: 'ayuda-chatarra', text: 'El Mundo 8, Chatarrópolis (niveles 71–80), trae el Apagón (solo se ve cerca de tus Monster y lo eléctrico pega más) y la Tormenta eléctrica (rayos avisados que saltan entre los aliens de metal). Aliens nuevos: Chatarrín (se rearma una vez al caer) y Dron Vigía (marca a un Monster para que reciba más daño). Jefe: Mecha Chatarrero (escudo frontal y lanza coches). Monster nuevo: Tuerca, eléctrico; su Imán quita escudos y repara.' }),
+      el('h2', { id: 'ayuda-modos', text: 'Modos de juego' }),
+      el('p', { text: 'El botón «Modos» del menú abre los modos de juego. Permanentes: la Torre de los Aliens y el modo infinito (que también tiene su botón en el menú). Temporales: eventos de tiempo limitado. «Monster infinito» es el modo infinito con un jefe que cambia cada lunes (Reina Enjambre o Titán Tormenta): cada 5 oleadas sale el jefe, más fuerte cada vez. Se pierde igual: si un alien llega a la base. Paga lo mismo que el infinito y su récord va aparte.' }),
+      el('h2', { id: 'ayuda-torre', text: 'La Torre de los Aliens' }),
+      el('p', { text: 'Se abre al terminar el Mundo 3 (superar el nivel 30); antes sale con candado. Tiene ' + C.TORRE.plantas + ' plantas, cada una una batalla más difícil que la anterior, y en las plantas ' + C.TORRE.jefes.join(', ') + ' espera un jefe final de la campaña, con su aspecto y sus trucos pero más fuerte: en la 10 el del Mundo 1 o el del 2, en la 20 el de uno de los Mundos 3 a 5 y en la 30 el del 6 o el del 7. Cambian cada semana, y en las plantas normales se cuelan aliens de otros mundos. Se sube en orden: gana la planta que toca para pasar a la siguiente. Si pierdes, puedes reintentarla todas las veces que quieras.' }),
+      el('p', { text: 'Cada planta da su premio al superarla: monedas que van subiendo y, desde la planta 6, núcleos alien. Cada 5 plantas hay un cofre: común en la 5, raro en la 10 y la 15, épico en la 20 y la 25 y legendario en la 30, con monedas, núcleos, Muros de emergencia o Refuerzos. En la planta 20 ganas a ' + C.MONSTER.atalayo.nombre + ', un Monster épico exclusivo de la torre, y en la 30 a ' + C.MONSTER.titanor.nombre + ', legendario, y el título «' + C.TITULOS.conquistador_torre.nombre + '». Si ya los tienes, te dan fragmentos.' }),
+      el('p', { text: 'La torre vuelve a la planta 1 cada lunes a las 00:00 y puedes subirla otra vez con todos sus premios. Si quieres empezar antes, «Reiniciar» en la pantalla de la torre cuesta ' + C.TORRE.costeReinicio + ' núcleos. En la torre no hay clima ni dificultad Difícil.' }),
+      el('h2', { text: 'Tienda: sobres, fragmentos y mejoras' }),
       el('p', { text: 'Los sobres se compran con monedas que ganas jugando (Bronce ' + num(C.SOBRES.bronce.precio) + ', Plata ' + num(C.SOBRES.plata.precio) + ', Oro ' + num(C.SOBRES.oro.precio) + ', Legendario ' + num(C.SOBRES.legendario.precio) + ') y hay un sobre de Bronce gratis cada ' + C.SOBRE_GRATIS.cadaHoras + ' h. Los Monster repetidos se convierten en fragmentos; con fragmentos y monedas los mejoras de nivel o, si siguen la línea del RPG, los evolucionas. No hay pagos reales.' }),
       el('h2', { text: 'Dónde se guarda' }),
       el('p', { text: 'Tu partida se guarda sola en este dispositivo. En Ajustes, «Guardar partida» crea un archivo (en Android va a Descargas, o eliges carpeta) y «Cargar partida» lo abre en otro móvil o en la versión web.' }),
@@ -1275,6 +1525,6 @@
   // API para las pruebas automáticas (no cambia nada del juego por sí sola)
   g.MVA = { perfil: () => perfil, batalla: () => batalla, escena: () => ctl, ir, pintar: () => pintar(), guardar, empezarBatalla, estado: ESTADO,
     ponerPerfil: async p => { perfil = PR.migrar(p); await guardar(); pantalla = 'inicio'; pintar(); }, ARCH,
-    empezarInfinito, mostrarSobrePase, fichaAlien, audioFondo: () => audioFondo, infoBatalla: () => infoBatalla, mundoElegido: () => mundoElegido, nivelElegido: () => nivelElegido, pantalla: () => pantalla };
+    empezarInfinito, jugarTorre: () => jugarTorre(), abrirCofre: (rz, items) => abrirCofre(rz, items), mostrarSobrePase, fichaAlien, audioFondo: () => audioFondo, infoBatalla: () => infoBatalla, mundoElegido: () => mundoElegido, nivelElegido: () => nivelElegido, pantalla: () => pantalla };
   arrancar();
 })(window);

@@ -629,6 +629,20 @@
     normal:  { nombre: 'Normal',  vida: 1,    danio: 1,    oro: 1 },
     dificil: { nombre: 'Difícil', vida: 1.4,  danio: 1.35, vidaJefe: 1.2, danioJefe: 1.15, oro: 1.25, energiaInicial: 0.8, densidad: 0.85, oleadaExtra: { dt: 30, factor: 0.8 } }
   };
+  // 0.8.1 · ajuste global sobre la 0.7 (sustituye el de la 0.8). Se aplica encima de C.DIFICULTAD
+  // a todos los aliens (jefes, torre e infinito incluidos): vida (también escudos y cascos), daño,
+  // cantidad de aliens por oleada (sin jefes extra) y, en Difícil, la energía inicial.
+  // En Normal los factores son los acordados (vida ×1,7, ataque ×1,4, +10 % de aliens).
+  // En Difícil C.DIFICULTAD ya lleva vida 1,4, daño 1,35 y energía 0,8: los factores de aquí,
+  // multiplicados, dan lo acordado (vida ×2,8, ataque ×1,8, +35 % de aliens, energía al 75 %).
+  // La separación ×0,85 de la 0.8 se mantiene. No hay modo Fácil. Los jefes del evento
+  // conservan su +40 % en el PV base; el ajuste se les aplica igual que al resto, sin un segundo +40 %.
+  C.AJUSTE_DIFICULTAD = {
+    normal:  { vida: 1.70, danio: 1.40, separacion: 0.85, cantidad: 1.10 },
+    dificil: { vida: 2.80 / 1.40, danio: 1.80 / 1.35, separacion: 0.85, cantidad: 1.35, energiaInicial: 0.75 / 0.80 }
+  };
+  // Tras morir el último alien de una oleada, la siguiente sale como máximo a los 2,5 s.
+  C.ESPERA_SIGUIENTE_OLEADA = 2.5;
 
   // ---------- Objetos de tienda nuevos (1 uso por partida cada uno; ocupan un hueco de habilidad global) ----------
   Object.assign(C.HABILIDADES_GLOBALES, {
@@ -642,7 +656,8 @@
   // Lista de la hoja de Google «Códigos Monster vs Aliens» (Drive de Jose). premio: igual que las recompensas (+ premium: pase premium)
   C.CODIGOS = {
     freepass:    { premio: { premium: true }, texto: 'Pase de batalla premium desbloqueado' },
-    givememoney: { premio: { dinero: 1000 }, texto: '1.000 de oro' }
+    givememoney: { premio: { dinero: 1000 }, texto: '1.000 de oro' },
+    greenmoney:  { premio: { nucleos: 50 }, texto: '50 núcleos alien', repetible: true }   // 0.7: se puede canjear todas las veces que se quiera
   };
 
   // ---------- Núcleos alien (recurso nuevo, barra superior) ----------
@@ -670,6 +685,367 @@
     if (h.cura) r.cura = Math.min(0.9, Math.round(h.cura * kc * 100) / 100);
     return r;
   };
+  // =====================================================================================================================
+  // ---------- 0.6 (orden de Jose, 03/12/2026): Mundo 6 · El Pantano (niveles 51–60) y CLIMAS desde el Mundo 5 ----------
+  // =====================================================================================================================
+  // CLIMAS: cada clima es una lista de efectos genéricos que entiende logica/batalla.js, así que para añadir uno nuevo
+  // (viento, calor, nevada, arena, luna roja…) basta con escribir su entrada aquí combinando estos efectos (y su dibujo en escena.js):
+  //   velAliens: ×velocidad de los aliens · danioTipo: { tipo: ×daño de los Monster de ese tipo } · vision: columna hasta donde ven
+  //   los Monster a distancia y de área (más allá, la niebla los tapa) · generaCada: ×tiempo entre energías de los generadores ·
+  //   rayos: { primera, cada, aviso, danioAlien, danioMonster, inmunes: [tipos], cargaInmune } · visual: { lluvia, oscuro, niebla, relampagos }
+  // Cada nivel con clima lleva «clima: 'id'». El modo infinito no tiene clima. La habilidad global «Claro de sol» lo quita unos segundos.
+  C.CLIMAS = {
+    lluvia: {
+      nombre: 'Lluvia', icono: 'clima_lluvia', color: '#5AA8E6',
+      resumen: 'Barro: los aliens van más lentos. El agua pega más y el fuego menos.',
+      efectos: { velAliens: 0.9, danioTipo: { agua: 1.25, fuego: 0.75 } },
+      visual: { lluvia: 1, oscuro: 0.14 }
+    },
+    niebla: {
+      nombre: 'Niebla', icono: 'clima_niebla', color: '#C9D3DC',
+      resumen: 'La niebla tapa la parte derecha del campo: los Monster a distancia y de área solo disparan a los aliens de dentro que están atacando a un Monster.',
+      efectos: { vision: 6.5 },
+      visual: { niebla: 1, oscuro: 0.06 }
+    },
+    tormenta: {
+      nombre: 'Tormenta', icono: 'clima_tormenta', color: '#F2C230',
+      resumen: 'Llueve y caen rayos (se avisan antes). Los eléctricos pegan más, generan más energía y no les afectan los rayos.',
+      efectos: { velAliens: 0.92, danioTipo: { electrico: 1.3, fuego: 0.8 }, generaCada: 0.8,
+                 rayos: { primera: 14, cada: 10, aviso: 1.6, danioAlien: 150, danioMonster: 90, inmunes: ['electrico'], cargaInmune: 30, alAlien: 0.5 } },
+      visual: { lluvia: 1.6, oscuro: 0.26, relampagos: true }
+    }
+  };
+  // Explicación de cada clima para la Ayuda y el aviso al empezar (frases cortas, en el mismo orden que los efectos)
+  C.textosClima = function (id) {
+    const k = C.CLIMAS[id]; if (!k) return [];
+    const e = k.efectos || {}, pc = x => Math.round(Math.abs(1 - x) * 100) + ' %', l = [];
+    const ADJ = { agua: 'de agua', fuego: 'de fuego', planta: 'de planta', tierra: 'de tierra', electrico: 'eléctricos' };
+    if (e.velAliens && e.velAliens !== 1) l.push('Los aliens van un ' + pc(e.velAliens) + (e.velAliens < 1 ? ' más lentos.' : ' más rápidos.'));
+    for (const [t, f] of Object.entries(e.danioTipo || {})) l.push('Monster ' + (ADJ[t] || t) + ': ' + (f > 1 ? '+' : '−') + pc(f) + ' de daño.');
+    if (e.vision && k.textoVision) l.push(k.textoVision); else if (e.vision) l.push('La niebla tapa la derecha del campo (las últimas ' + String(+(C.COLUMNAS - e.vision).toFixed(1)).replace('.', ',') + ' columnas): los Monster a distancia y de área no ven a los aliens que hay dentro, salvo a los que están atacando a un Monster (los muros y el cuerpo a cuerpo pegan igual).');
+    if (e.generaCada && e.generaCada !== 1) l.push('Los Monster que generan energía lo hacen un ' + Math.round((1 / e.generaCada - 1) * 100) + ' % más rápido.');
+    if (e.rayos && k.textoRayos) l.push(k.textoRayos(e.rayos)); else if (e.rayos) l.push('Cae un rayo cada ' + e.rayos.cada + ' s (se marca la casilla ' + String(e.rayos.aviso).replace('.', ',') + ' s antes): ' + e.rayos.danioAlien + ' de daño a los aliens y ' + e.rayos.danioMonster + ' a tus Monster. Los Monster ' + e.rayos.inmunes.map(t => ADJ[t] || t).join(' y ') + ' no reciben daño y cargan su habilidad.');
+    return l;
+  };
+  C.climaDe = N => (N && !N.infinito && N.clima && C.CLIMAS[N.clima]) ? N.clima : null;
+
+  // ---------- Aliens nuevos del Pantano (arte provisional: el de otro alien con otro color; ver ARTE-PENDIENTE-0.6.md) ----------
+  // 0.7: ya con el arte de Camachin. Si un alien nuevo no tiene arte todavía: arte (alien cuyo dibujo se usa), tinte (color en batalla), filtro (CSS de las fichas) y alfa
+  Object.assign(C.ALIENS, {
+    lodoso:  { nombre: 'Lodoso', tipo: 'neutro', pv: 360, vel: 0.24, dps: 19, armadura: 0.15, regenClima: { climas: ['lluvia', 'tormenta'], porSegundo: 14 }, contra: { cuerpo: 1.3 },
+               texto: 'Alien de barro con coraza ligera. Con lluvia o tormenta se va curando solo.' },
+    brumoso: { nombre: 'Brumoso', tipo: 'neutro', pv: 240, vel: 0.36, dps: 15, esquiva: 0.25, esquivaClima: { niebla: 0.45 }, contra: { distancia: 1.3 }, alfa: 0.75,
+               texto: 'Medio transparente: esquiva el 25 % de los disparos (el 45 % con niebla). Los de área y el cuerpo a cuerpo no fallan.' },
+    jefe_pantano: { nombre: 'Hidra del Pantano (jefe)', tipo: 'neutro', pv: 21000, vel: 0.055, dps: 88, armadura: 0.28, jefe: true, filasOcupa: 1,
+               invoca: ['lodoso', 'brumoso', 'grunon', 'escudero'], cadaInvoca: 7, curaAliens: { cada: 4, cantidad: 110, radio: 2, filas: 1 }, regenClima: { climas: ['lluvia', 'tormenta'], porSegundo: 25 },
+               contra: { muro: 1.3 }, texto: 'Cura a los aliens de alrededor, llama a más aliens del pantano y con lluvia se regenera.' }
+  });
+  C.archivoAlien = clase => { const d = C.ALIENS[clase], c = String((d && d.arte) || clase); return c.startsWith('alien_') ? c : 'alien_' + c; };
+
+  // ---------- Mundo 6 · El Pantano (51–60) ----------
+  C.MUNDOS.push({ id: 6, nombre: 'Mundo 6 · El Pantano', corto: 'El Pantano', clave: 'pantano', fondo: 'fondo_mundo_pantano' });
+  C.MUNDOS_PROXIMAMENTE = C.MUNDOS_PROXIMAMENTE.filter(m => m.clave !== 'pantano');
+  C.NIVELES.push(
+    { id: 51, mundo: 6, nombre: 'Orilla turbia', clima: 'lluvia', energia: 560, dinero: { primera: 3100, repetir: 660 }, oleadas: [o(18, { grunon: 4, lodoso: 1 }, 3.2), o(52, { lodoso: 2, platillin: 2, grunon: 3 }, 2.8), o(96, { lodoso: 3, escudero: 2, medico_gris: 1 }, 2.4), o(140, { lodoso: 4, grunon: 6, platillin: 3, blindado: 2 }, 1.7)] },
+    { id: 52, mundo: 6, nombre: 'Juncos', energia: 565, dinero: { primera: 3150, repetir: 670 }, oleadas: [o(16, { brumoso: 2, grunon: 3 }, 3), o(50, { brumoso: 3, lodoso: 2 }, 2.8), o(95, { brumoso: 3, escudero: 2, alien_casco: 2 }, 2.4), o(140, { brumoso: 4, lodoso: 3, grunon: 5, platillin: 3 }, 1.6)] },
+    { id: 53, mundo: 6, nombre: 'Bruma espesa', clima: 'niebla', energia: 575, dinero: { primera: 3200, repetir: 680 }, oleadas: [o(16, { grunon: 4, brumoso: 2 }, 3), o(52, { brumoso: 3, escudero: 2, medico_gris: 1 }, 2.6), unica(96, { brumoso: 4, rapido: 3 }, '¡Algo se acerca entre la niebla!'), o(126, { lodoso: 3, alien_casco: 3, platillin: 3 }, 2.2), o(170, { brumoso: 4, escudero: 3, grunon: 6, lodoso: 2 }, 1.5)], largo: true },
+    { id: 54, mundo: 6, nombre: 'Charcas', clima: 'lluvia', energia: 580, dinero: { primera: 3250, repetir: 690 }, oleadas: [o(16, { lodoso: 3, grunon: 3 }, 3), o(52, { lodoso: 3, medico_gris: 2, platillin: 2 }, 2.6), o(98, { lodoso: 4, escudero: 3, alien_bomba: 2 }, 2.2), o(145, { lodoso: 5, brumoso: 3, grunon: 5, blindado: 2 }, 1.5)] },
+    { id: 55, mundo: 6, nombre: 'Truenos lejanos', clima: 'tormenta', energia: 590, dinero: { primera: 3300, repetir: 700 }, oleadas: [o(16, { grunon: 4, platillin: 2 }, 3), o(52, { escudero: 3, lodoso: 2, brumoso: 2 }, 2.6), o(98, { medico_gris: 2, alien_casco: 3, platillin: 3 }, 2.2), o(145, { escudero: 4, lodoso: 3, grunon: 6, alien_saltacarril: 2 }, 1.5)] },
+    { id: 56, mundo: 6, nombre: 'La ciénaga', clima: 'niebla', energia: 595, dinero: { primera: 3350, repetir: 710 }, oleadas: [o(16, { brumoso: 3, grunon: 3 }, 2.8), o(52, { escudero: 3, medico_gris: 2, lodoso: 2 }, 2.5), unica(98, { lodoso: 3, escudero: 2 }, '¡Todos por el mismo carril!'), o(128, { brumoso: 4, alien_bomba: 2, platillin: 3 }, 2.1), o(172, { escudero: 4, brumoso: 4, grunon: 6, medico_gris: 2 }, 1.4)], largo: true },
+    { id: 57, mundo: 6, nombre: 'Aguacero', clima: 'tormenta', energia: 605, dinero: { primera: 3400, repetir: 720 }, oleadas: [o(16, { lodoso: 3, platillin: 2 }, 2.8), o(52, { lodoso: 3, escudero: 3, brumoso: 2 }, 2.4), o(100, { medico_gris: 3, alien_casco: 3, alien_bomba: 2 }, 2.1), o(148, { lodoso: 5, escudero: 4, platillin: 4, grunon: 5 }, 1.4)] },
+    { id: 58, mundo: 6, nombre: 'Sauces llorones', clima: 'lluvia', energia: 610, dinero: { primera: 3450, repetir: 730 }, oleadas: [o(16, { grunon: 5, brumoso: 2 }, 2.6), o(52, { lodoso: 4, medico_gris: 2, platillin: 3 }, 2.4), unica(98, { alien_saltacarril: 3, rapido: 4 }, '¡Estampida por un carril!'), o(128, { escudero: 4, lodoso: 3, enjambre: 3 }, 2), o(176, { lodoso: 5, escudero: 4, brumoso: 4, grunon: 6, medico_gris: 2 }, 1.35)], largo: true },
+    { id: 59, mundo: 6, nombre: 'El ojo de la tormenta', clima: 'tormenta', energia: 620, dinero: { primera: 3500, repetir: 740 }, oleadas: [o(16, { grunon: 5, lodoso: 2 }, 2.4), o(52, { escudero: 3, brumoso: 3, medico_gris: 2 }, 2.2), o(100, { escudero: 4, alien_casco: 3, platillin: 4, alien_bomba: 2 }, 2), o(152, { escudero: 5, lodoso: 4, brumoso: 3, grunon: 7, nave: 1 }, 1.3)] },
+    { id: 60, mundo: 6, nombre: 'La Hidra del Pantano', clima: 'lluvia', jefe: true, energia: 640, dinero: { primera: 4000, repetir: 800 }, oleadas: [o(18, { grunon: 4, lodoso: 2 }, 3), o(55, { escudero: 2, brumoso: 3, platillin: 2 }, 2.6), o(110, { jefe_pantano: 1 }, 1, { fila: 2 }), o(126, { escudero: 3, lodoso: 3, grunon: 5, medico_gris: 2 }, 2.2)] }
+  );
+  // Misma curva que La Cueva (fuerza 1,10 → 1,26) pero contando con que tus Monster llegan un nivel más altos: 1,70 → 2,15 (jefe incluido)
+  C.NIVELES.forEach(n => { if (n.id > 50 && n.id <= 60) n.fuerza = +(1.7 + 0.05 * (n.id - 51)).toFixed(2); });
+  // Climas en La Cueva (desde el Mundo 5, más suaves y espaciados) · El Pantano lleva clima en casi todos sus niveles
+  for (const [id, k] of [[43, 'niebla'], [45, 'lluvia'], [47, 'niebla'], [48, 'lluvia'], [49, 'tormenta']]) nv(id).clima = k;
+
+  // ---------- Habilidad global del jefe del Pantano: despeja el clima unos segundos ----------
+  C.HABILIDADES_GLOBALES.claro_sol = { nombre: 'Claro de sol', mundo: 6, desbloqueo: { nivel: 60 }, enfriamiento: 60, primera: 10, efecto: 'despejar', duracion: 15,
+    texto: 'Quita el clima del nivel durante 15 s (lluvia, niebla y tormenta). Sin clima no hace nada.' };
+  // ---------- Logros 0.6 ----------
+  C.LOGROS = C.LOGROS.concat([
+    { id: 'mundo6', nombre: 'El Pantano drenado', meta: 1, evento: 'mundo6', tipo: 'logro', premio: { sobre: 'legendario', xp: 500 }, texto: 'Supera el mundo 6.' },
+    { id: 'jefe3_60', nombre: 'Hidra sin cabezas', meta: 1, evento: 'jefe3_60', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota a la Hidra del Pantano (nivel 60) con 3 estrellas.' },
+    { id: 'clima_10', nombre: 'Pasado por agua', meta: 10, evento: 'victoria_clima', tipo: 'mision', premio: { dinero: 1500, nucleos: 10 }, texto: 'Gana 10 batallas con clima (lluvia, niebla o tormenta).' }
+  ]);
+
+
+  // ======================= 0.7 · MUNDO 6: 3 MONSTER Y 3 ALIENS NUEVOS · MUNDO 7 «LAS CALDERAS» (61–70) =======================
+  // Arte PROVISIONAL hasta que Camachin lo entregue (arte-camachin/mundo6/monster, mundo6/aliens, mundo7/...): Monster = arte de otro recoloreado
+  // (scripts/arte-importar-0.7.py); aliens = arte de otro alien con tinte (arte/tinte/filtro, se quitan solos cuando llega el de Camachin: MVA_ARTE07.aliensCamachin).
+  // Líneas de 3 etapas (como las de la 0.5: ids _1/_2/_3, evolucionan con nivel y fragmentos). Nombres de etapa de Camachin.
+  // Geyserín y Salamandrín (y el alien Fumarolo): diseño de Camachin pendiente de que Jose lo apruebe; sin arte todavía (provisional).
+  const LINEA07 = (id, nombres, base, etapas) => nombres.forEach((nombre, i) => {
+    const e = etapas(i), prev = i ? nombres[i - 1] : null;
+    C.MONSTER[id + '_' + (i + 1)] = Object.assign({}, base, e, { nombre, rareza: ['comun', 'raro', 'epico'][i], texto: (prev ? 'Evolución de ' + prev + '. ' : '') + (e.texto || base.texto) });
+    if (i < 2) C.EVOLUCIONES[id + '_' + (i + 1)] = { a: id + '_' + (i + 2), nivelMin: i ? 8 : 5, fragmentos: i ? 80 : 40 };
+  });
+  const k3 = (i, a, b, c) => [a, b, c][i];
+  // «tipo luz»: el juego tiene 5 tipos; Farolillo es Eléctrico (luz) para no cambiar la tabla de tipos. Genera un poco de energía.
+  LINEA07('farolillo', ['Farolillo', 'Farolón', 'Gran Farol'], { tipo: 'electrico', rol: 'apoyo', recarga: 12, mundoMin: 6, texto: 'Luciérnaga con farol (luz). Genera algo de energía y su luz despeja la niebla y la ceniza.' },
+    i => ({ coste: k3(i, 75, 90, 110), pv: k3(i, 320, 380, 450), genera: k3(i, 15, 18, 22), cadaGenera: k3(i, 14, 13, 12), primeraGenera: 6,
+      habilidad: { id: 'luz_claro', nombre: 'Luz del claro', carga: k3(i, 22, 21, 20), efecto: 'luz_claro', radio: 1, duracion: k3(i, 12, 14, 16), precision: k3(i, 0.15, 0.2, 0.25),
+        texto: 'Despeja la niebla (y la ceniza) en un cuadrado de 3×3 a su alrededor durante ' + k3(i, 12, 14, 16) + ' s: ahí se ve y se puede dañar a Brumoso sin que esquive, y los aliados de dentro ganan +' + k3(i, 15, 20, 25) + ' % de precisión.' } }));
+  LINEA07('ranazo', ['Ranazo', 'Ranazón', 'Rey Ranazo'], { tipo: 'agua', rol: 'cuerpo', recarga: 9, cadencia: 1.1, alcance: 1.6, mundoMin: 6, cadenciaClima: { climas: ['lluvia', 'tormenta'], factor: 1.2 },
+    texto: 'Rana saltadora de agua. Con lluvia (o tormenta) ataca un 20 % más rápido.' },
+    i => ({ coste: k3(i, 110, 130, 150), pv: k3(i, 560, 660, 780), danio: k3(i, 42, 52, 64),
+      habilidad: { id: 'lenguetazo', nombre: 'Lengüetazo', carga: 18, efecto: 'lengua', danio: k3(i, 70, 100, 140), empuje: k3(i, 1, 1, 1.5), texto: 'Atrapa al alien más cercano de su fila y lo devuelve ' + k3(i, 'una casilla', 'una casilla', 'casilla y media') + ' atrás.' } }));
+  LINEA07('musgon', ['Musgón', 'Musgotón', 'Musgón Ancestral'], { tipo: 'planta', rol: 'muro', recarga: 22, cadencia: 1.6, alcance: 1.4, mundoMin: 6, inmuneBarro: true,
+    texto: 'Tronco andante cubierto de musgo. Tanque inmune al barro (los charcos de Setóxico no le frenan).' },
+    i => ({ coste: k3(i, 95, 115, 135), pv: k3(i, 2900, 3400, 4000), danio: k3(i, 12, 15, 18),
+      habilidad: { id: 'raices', nombre: 'Raíces', carga: 26, efecto: 'parar_carril', duracion: k3(i, 2, 2.5, 3), texto: 'Inmoviliza ' + k3(i, '2', '2,5', '3') + ' s a todos los aliens de su fila (los jefes, la mitad).' } }));
+  LINEA07('brasa', ['Brasa', 'Brasón', 'Brasa Obsidiana'], { tipo: 'fuego', rol: 'muro', recarga: 24, cadencia: 1.6, alcance: 1.4, mundoMin: 7, inmuneFuego: true,
+    texto: 'Tanque de obsidiana inmune al fuego: las casillas en llamas y los meteoritos no le hacen daño y los aliens de fuego le hacen la mitad.' },
+    i => ({ coste: k3(i, 100, 120, 140), pv: k3(i, 3300, 3900, 4600), danio: k3(i, 14, 17, 21),
+      habilidad: { id: 'muro_obsidiana', nombre: 'Muro de obsidiana', carga: 28, efecto: 'parar_carril', duracion: k3(i, 4, 4.5, 5), texto: 'Levanta un muro de obsidiana que bloquea su fila ' + k3(i, '4', '4,5', '5') + ' s: ningún alien avanza (los jefes, la mitad).' } }));
+  LINEA07('geyserin', ['Geyserín', 'Geyserón', 'Gran Géiser'], { tipo: 'agua', rol: 'area', recarga: 12, cadencia: 2.0, alcance: 9, radio: 1.2, filasArea: 1, mundoMin: 7, apagaFuego: true, rompeCeniza: true,
+    texto: 'Fuente termal que lanza agua hirviendo a 3 filas: apaga el fuego donde cae y rompe de un golpe el escudo de Cenizo.' },
+    i => ({ coste: k3(i, 170, 190, 215), pv: k3(i, 480, 560, 650), danio: k3(i, 30, 38, 47),
+      habilidad: { id: 'chorro_vapor', nombre: 'Chorro de vapor', carga: 30, efecto: 'apagar_fuego', danio: k3(i, 110, 150, 200), rompeCeniza: true, texto: 'Apaga todas las casillas en llamas, rompe todos los escudos de ceniza y daña a todos los aliens del campo.' } }));
+  LINEA07('salamandrin', ['Salamandrín', 'Salamandra', 'Salamandra Ígnea'], { tipo: 'fuego', rol: 'distancia', recarga: 9, cadencia: 1.3, alcance: 9, proyectil: 8, mundoMin: 7, inmuneFuego: true, inmuneCeniza: true,
+    texto: 'Salamandra de fuego: no le afectan las llamas ni la ceniza (ve a través de ella). La primera vez que cae, renace.' },
+    i => ({ coste: k3(i, 120, 140, 165), pv: k3(i, 380, 440, 520), danio: k3(i, 30, 37, 45), renace: { tras: 2, vida: k3(i, 0.5, 0.6, 0.7) },
+      texto: 'Salamandra de fuego: no le afectan las llamas ni la ceniza. «Renacer de ceniza»: la primera vez que cae vuelve a los 2 s con el ' + k3(i, 50, 60, 70) + ' % de vida.',
+      habilidad: { id: 'llamarada', nombre: 'Llamarada', carga: 26, efecto: 'dano_carril', danio: k3(i, 150, 200, 260), texto: 'Daña a todos los aliens de su carril.' } }));
+  Object.assign(C.ALIENS, {
+    chupon: { nombre: 'Chupón', tipo: 'neutro', pv: 200, vel: 0.6, dps: 16, robaVida: 0.6, arte: 'rapido', tinte: 0xC0605A, filtro: 'hue-rotate(-35deg) saturate(1.4)',
+      texto: 'Sanguijuela rápida: se cura un 60 % del daño que hace al morder.' },
+    mosquiton: { nombre: 'Mosquitón', tipo: 'neutro', pv: 160, vel: 0.48, dps: 14, saltos: 1, saltaCualquiera: true, arte: 'volador', tinte: 0x9FB070, filtro: 'hue-rotate(60deg) saturate(1.2)',
+      texto: 'Vuela bajo: se salta el primer Monster que le corta el paso (sea cual sea) y muerde al siguiente. A él sí le pegan todos.' },
+    setoxico: { nombre: 'Setóxico', tipo: 'neutro', pv: 540, vel: 0.16, dps: 12, armadura: 0.1, charcoMuerte: { duracion: 7, factor: 0.6, radio: 1 }, arte: 'blindado', tinte: 0xB878D8, filtro: 'hue-rotate(250deg) saturate(1.3)',
+      texto: 'Hongo lento. Al morir deja un charco de barro tóxico (3 casillas de su fila, 7 s) que hace atacar un 40 % más lento a tus Monster.' },
+    magmito: { nombre: 'Magmito', tipo: 'neutro', pv: 260, vel: 0.34, dps: 18, fuego: true, dejaFuego: { duracion: 4, dps: 14 }, arte: 'mini', tinte: 0xFF8040, filtro: 'sepia(1) saturate(4) hue-rotate(-20deg)',
+      texto: 'Bolita de lava: deja fuego en la casilla que pisa (4 s, quema a los Monster que haya). Brasa y Salamandrín son inmunes y Geyserín lo apaga.' },
+    magmito_grande: { nombre: 'Magmito grande', tipo: 'neutro', pv: 4000, vel: 0.2, dps: 38, armadura: 0.15, fuego: true, dejaFuego: { duracion: 5, dps: 20 }, arte: 'magmito', escala: 1.4,
+      texto: 'Mitad del Gólem de Magma. Deja fuego por donde pasa.' },
+    cenizo: { nombre: 'Cenizo', tipo: 'neutro', pv: 300, vel: 0.24, dps: 18, escudo: 420, escudoCeniza: { agua: 4, otros: 0.6 }, arte: 'escudero', tinte: 0x8A8A8A, filtro: 'grayscale(1) brightness(0.85)',
+      texto: 'Lleva un escudo de ceniza: el agua lo rompe enseguida (×4); el resto de ataques le hacen poco (×0,6).' },
+    fumarolo: { nombre: 'Fumarolo', tipo: 'neutro', pv: 950, vel: 0.13, dps: 16, armadura: 0.2, fuego: true, humo: true, arte: 'blindado', tinte: 0x7A6458, filtro: 'grayscale(0.6) sepia(0.6) brightness(0.8)',
+      texto: 'Alien de fuego y tierra, lento y con mucha vida. «Cortina de humo»: a los aliens de su fila (y a él) no se les puede apuntar a distancia; sí les pegan los de área, los muros y el cuerpo a cuerpo. (Pendiente de aprobar; arte provisional.)' },
+    jefe_volcan: { nombre: 'Gólem de Magma (jefe)', tipo: 'neutro', pv: 23000, vel: 0.05, dps: 95, armadura: 0.25, jefe: true, filasOcupa: 1, fuego: true, dejaFuego: { duracion: 5, dps: 22 },
+      parteEn: { clase: 'magmito_grande', n: 2, umbral: 0.5 }, invoca: ['magmito', 'cenizo', 'magmito', 'fumarolo'], cadaInvoca: 8, arte: 'jefe_cueva', tinte: 0xFF6A30, filtro: 'sepia(1) saturate(4) hue-rotate(-20deg)',
+      contra: { muro: 1.2 }, texto: 'Llama a aliens del volcán y deja fuego al pisar. Al 50 % de vida se parte en 2 Magmitos grandes.' }
+  });
+  // Cuando llegue el arte de Camachin de un alien, se deja de usar el prestado
+  if (g.MVA_ARTE07 && g.MVA_ARTE07.aliensCamachin) for (const c of g.MVA_ARTE07.aliensCamachin) if (C.ALIENS[c]) { delete C.ALIENS[c].arte; delete C.ALIENS[c].tinte; delete C.ALIENS[c].filtro; }
+  // Climas del volcán: ceniza (tapa las columnas del fondo, como la niebla) y erupción (meteoritos avisados, con el sistema del rayo)
+  Object.assign(C.CLIMAS, {
+    ceniza: { nombre: 'Lluvia de ceniza', icono: 'clima_ceniza', color: '#B8B0A8', resumen: 'La ceniza tapa las columnas del fondo: los Monster a distancia y de área no ven a los aliens de allí salvo a los que atacan. El fuego pega un poco menos.',
+      efectos: { vision: 6.0, danioTipo: { fuego: 0.9 } }, visual: { ceniza: 1, niebla: 1, oscuro: 0.22 },
+      textoVision: 'La ceniza tapa el fondo del campo (las últimas 3 columnas): los Monster a distancia y de área no ven a los aliens que hay allí, salvo a los que atacan a un Monster. Farolillo la despeja a su alrededor.' },
+    erupcion: { nombre: 'Erupción', icono: 'clima_erupcion', color: '#FF7A30', resumen: 'Caen meteoritos (se avisan en la casilla antes de caer). Los Monster de fuego pegan más y no reciben daño.',
+      efectos: { danioTipo: { fuego: 1.2, agua: 0.9 }, rayos: { primera: 12, cada: 9, aviso: 1.8, danioAlien: 160, danioMonster: 110, inmunes: ['fuego'], cargaInmune: 25, alAlien: 0.45 } },
+      visual: { oscuro: 0.2, meteoros: true },
+      textoRayos: r => 'Cae un meteorito cada ' + r.cada + ' s (se marca la casilla ' + String(r.aviso).replace('.', ',') + ' s antes): ' + r.danioAlien + ' de daño a los aliens y ' + r.danioMonster + ' a tus Monster. Los Monster de fuego no reciben daño y cargan su habilidad.' }
+  });
+  // ---------- Mundo 7 · Las Calderas (61–70) ----------
+  C.MUNDOS.push({ id: 7, nombre: 'Mundo 7 · Las Calderas', corto: 'Las Calderas', clave: 'volcan', fondo: 'fondo_mundo_volcan' });
+  C.MUNDOS_PROXIMAMENTE = C.MUNDOS_PROXIMAMENTE.filter(m => m.clave !== 'volcan');
+  C.NIVELES.push(
+    { id: 61, mundo: 7, nombre: 'Laderas humeantes', energia: 650, dinero: { primera: 4100, repetir: 820 }, oleadas: [o(18, { grunon: 4, magmito: 2 }, 3), o(54, { magmito: 3, escudero: 2, platillin: 2 }, 2.6), o(100, { magmito: 4, cenizo: 2, grunon: 4 }, 2.2), o(146, { magmito: 5, cenizo: 3, escudero: 3, platillin: 3 }, 1.6)] },
+    { id: 62, mundo: 7, nombre: 'Río de lava', clima: 'erupcion', energia: 655, dinero: { primera: 4150, repetir: 830 }, oleadas: [o(16, { magmito: 3, grunon: 3 }, 2.8), o(52, { cenizo: 2, magmito: 3, medico_gris: 1 }, 2.6), o(98, { cenizo: 3, fumarolo: 1, alien_casco: 2 }, 2.2), o(146, { magmito: 5, cenizo: 3, fumarolo: 1, grunon: 5 }, 1.5)] },
+    { id: 63, mundo: 7, nombre: 'Cenizas', clima: 'ceniza', energia: 665, dinero: { primera: 4200, repetir: 840 }, oleadas: [o(16, { cenizo: 2, grunon: 4 }, 3), o(52, { cenizo: 3, chupon: 2, platillin: 2 }, 2.6), unica(96, { magmito: 4, rapido: 3 }, '¡Lava por un solo carril!'), o(128, { cenizo: 4, fumarolo: 1, escudero: 2 }, 2.1), o(172, { magmito: 5, cenizo: 4, grunon: 6 }, 1.5)] },
+    { id: 64, mundo: 7, nombre: 'Fumarolas', energia: 670, dinero: { primera: 4250, repetir: 850 }, oleadas: [o(16, { fumarolo: 1, grunon: 3 }, 3), o(52, { fumarolo: 1, magmito: 3, mosquiton: 2 }, 2.6), o(98, { cenizo: 3, fumarolo: 2, alien_bomba: 2 }, 2.2), o(146, { magmito: 5, cenizo: 3, fumarolo: 2, platillin: 3 }, 1.5)] },
+    { id: 65, mundo: 7, nombre: 'Lluvia de fuego', clima: 'erupcion', energia: 680, dinero: { primera: 4300, repetir: 860 }, oleadas: [o(16, { magmito: 4, platillin: 2 }, 2.8), o(52, { cenizo: 3, setoxico: 1, magmito: 3 }, 2.4), o(100, { fumarolo: 2, medico_gris: 2, alien_casco: 3 }, 2.1), o(148, { magmito: 5, cenizo: 3, fumarolo: 1, escudero: 3 }, 1.5)] },
+    { id: 66, mundo: 7, nombre: 'Cráter dormido', clima: 'ceniza', energia: 685, dinero: { primera: 4350, repetir: 870 }, oleadas: [o(16, { cenizo: 3, grunon: 3 }, 2.8), o(52, { fumarolo: 2, chupon: 2, medico_gris: 1 }, 2.5), unica(98, { cenizo: 3, escudero: 2 }, '¡Muro de ceniza por un carril!'), o(128, { magmito: 5, fumarolo: 1, platillin: 3 }, 2.1), o(172, { cenizo: 5, magmito: 4, grunon: 6 }, 1.4)] },
+    { id: 67, mundo: 7, nombre: 'Géiseres', energia: 695, dinero: { primera: 4400, repetir: 880 }, oleadas: [o(16, { magmito: 4, mosquiton: 2 }, 2.6), o(52, { cenizo: 3, fumarolo: 2, setoxico: 1 }, 2.4), o(100, { medico_gris: 2, alien_casco: 3, alien_bomba: 2, magmito: 3 }, 2.1), o(148, { magmito: 6, cenizo: 4, fumarolo: 2, grunon: 5 }, 1.4)] },
+    { id: 68, mundo: 7, nombre: 'La garganta', clima: 'erupcion', energia: 700, dinero: { primera: 4450, repetir: 890 }, oleadas: [o(16, { grunon: 5, magmito: 3 }, 2.6), o(52, { cenizo: 4, fumarolo: 1, chupon: 2 }, 2.4), unica(98, { alien_saltacarril: 3, rapido: 4 }, '¡Estampida entre la lava!'), o(128, { escudero: 4, magmito: 4, enjambre: 3 }, 2), o(176, { magmito: 6, cenizo: 4, fumarolo: 2, grunon: 6 }, 1.3)] },
+    { id: 69, mundo: 7, nombre: 'Corazón de fuego', clima: 'ceniza', energia: 710, dinero: { primera: 4500, repetir: 900 }, oleadas: [o(16, { magmito: 5, cenizo: 2 }, 2.4), o(52, { fumarolo: 2, cenizo: 3, medico_gris: 2 }, 2.2), o(100, { escudero: 4, alien_casco: 3, platillin: 4, magmito: 3 }, 2), o(152, { cenizo: 5, magmito: 5, fumarolo: 2, grunon: 7, nave: 1 }, 1.3)] },
+    { id: 70, mundo: 7, nombre: 'El Gólem de Magma', clima: 'erupcion', jefe: true, energia: 730, dinero: { primera: 5000, repetir: 950 }, oleadas: [o(18, { magmito: 4, cenizo: 2 }, 3), o(55, { fumarolo: 1, cenizo: 3, platillin: 2 }, 2.6), o(110, { jefe_volcan: 1 }, 1, { fila: 2 }), o(126, { cenizo: 3, magmito: 4, fumarolo: 1, medico_gris: 2 }, 2.2)] }
+  );
+  // Aliens extra del Pantano repartidos por el Mundo 6 (Chupón desde el 52, Setóxico desde el 54, Mosquitón desde el 55)
+  for (const [id, k, al] of [[52, 1, { chupon: 2 }], [53, 3, { chupon: 2 }], [54, 1, { setoxico: 1 }], [55, 2, { mosquiton: 2 }], [56, 3, { setoxico: 1, chupon: 2 }], [57, 2, { mosquiton: 1 }],
+    [58, 4, { setoxico: 2, chupon: 2 }], [59, 2, { mosquiton: 3, setoxico: 1 }], [60, 3, { chupon: 2, mosquiton: 2 }]]) { const ol = nv(id).oleadas[k]; for (const [c, n] of Object.entries(al)) ol.aliens[c] = (ol.aliens[c] || 0) + n; }
+  // Curva del Mundo 7 (Monster un nivel más altos que en el 6): 2,20 → 2,65
+  C.NIVELES.forEach(n => { if (n.id > 60 && n.id <= 70) n.fuerza = +(2.2 + 0.05 * (n.id - 61)).toFixed(2); });
+  // Cómo se consiguen: regalo en la primera victoria de ciertos niveles (y después también en sobres y en la tienda de núcleos)
+  Object.assign(C.PRIMERA_VICTORIA_REGALO, { 53: { monster: 'farolillo_1' }, 55: { monster: 'ranazo_1' }, 58: { monster: 'musgon_1' }, 63: { monster: 'brasa_1' }, 66: { monster: 'geyserin_1' }, 68: { monster: 'salamandrin_1' } });
+  C.HABILIDADES_GLOBALES.lluvia_lava = { nombre: 'Lluvia de lava', mundo: 7, desbloqueo: { nivel: 70 }, enfriamiento: 70, primera: 15, efecto: 'dano_peor', danio: 420,
+    texto: 'Cae lava sobre el carril más peligroso: 420 de daño a todos sus aliens.' };
+  C.LOGROS = C.LOGROS.concat([
+    { id: 'mundo7', nombre: 'Volcán apagado', meta: 1, evento: 'mundo7', tipo: 'logro', premio: { sobre: 'legendario', xp: 600 }, texto: 'Supera el mundo 7.' },
+    { id: 'jefe3_70', nombre: 'Gólem enfriado', meta: 1, evento: 'jefe3_70', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota al Gólem de Magma (nivel 70) con 3 estrellas.' }
+  ]);
+
+  // ======================= 0.7 · MODOS DE JUEGO, TORRE, COFRES Y MONSTER DE LA TORRE =======================
+  C.RAREZAS.legendario = { nombre: 'Legendario', color: '#F2A93B' };
+  C.FACTOR_RAREZA.legendario = 1; C.FRAGMENTOS_DESBLOQUEAR.legendario = 160; C.REPETIDO_A_FRAGMENTOS.legendario = 60;
+  // Monster exclusivos de la torre (exclusivo: 'torre' → no salen en sobres ni en la tienda de núcleos). Arte provisional: ver ARTE-PENDIENTE-0.7.md
+  Object.assign(C.MONSTER, {
+    atalayo: { nombre: 'Atalayo', tipo: 'tierra', rol: 'distancia', rareza: 'epico', exclusivo: 'torre', coste: 125, recarga: 9, pv: 620, danio: 34, cadencia: 1.4, alcance: 9, proyectil: 8, antiaereo: 1.3,
+      texto: 'Vigía de la torre (exclusivo de la planta 20). Lanza rocas a todo el carril y aguanta más que los tiradores normales.',
+      habilidad: { id: 'avalancha', nombre: 'Avalancha', carga: 30, efecto: 'dano_carril', danio: 150, texto: 'Una avalancha de rocas daña a todos los aliens de su carril.' } },
+    titanor: { nombre: 'Titanor', tipo: 'fuego', rol: 'area', rareza: 'legendario', exclusivo: 'torre', coste: 250, recarga: 14, pv: 820, danio: 58, cadencia: 2.0, alcance: 9, radio: 1.3, filasArea: 2,
+      texto: 'Guardián legendario de la cima de la torre (planta 30). Su fuego alcanza varios carriles a la vez.',
+      habilidad: { id: 'meteoro', nombre: 'Lluvia de meteoros', carga: 38, efecto: 'dano_todos', danio: 170, texto: 'Caen meteoros sobre todos los aliens del campo.' } }
+  });
+  C.esExclusivo = id => !!(C.MONSTER[id] && C.MONSTER[id].exclusivo);
+  // Cofres (arte de Camachin en img/cofres): lo que llevan lo pone cada planta de la torre
+  C.COFRES = { comun: { nombre: 'Cofre común', color: '#9AA5B1' }, raro: { nombre: 'Cofre raro', color: '#3D8FD1' }, epico: { nombre: 'Cofre épico', color: '#9B4DDB' }, legendario: { nombre: 'Cofre legendario', color: '#F2A93B' } };
+  C.TITULOS = { conquistador_torre: { nombre: 'Conquistador de la torre', texto: 'Has llegado a la cima de la torre (planta 30).' } };
+  // Torre por niveles: modo PERMANENTE, se abre al terminar el Mundo 3 (superar el nivel 30). 30 plantas; cada planta es una batalla y da su premio la
+  // primera vez que se supera en cada vuelta. La torre vuelve a la planta 1 cada lunes a las 00:00 (hora del móvil); antes, se puede reiniciar pagando núcleos.
+  // Planta n = las oleadas del nivel 30+n de la campaña (jefes en 10, 20 y 30) sin clima, en lo alto de la torre y con la fuerza de C.TORRE.fuerza(n).
+  const T = {
+    plantas: 30, desbloqueo: { nivel: 30, texto: 'Termina el Mundo 3 (supera el nivel 30) para abrir la torre.' }, costeReinicio: 20, jefes: [10, 20, 30], fondo: 'fondo_torre',
+    nivelBase: n => 30 + n,
+    fuerza: n => +(0.8 + 0.05 * (n - 1)).toFixed(3),   // ajustado con el bot humano (tests/equilibrio-07.cjs): sube más deprisa que la campaña
+    premios: {}
+  };
+  const cofre = (rz, extra) => Object.assign({ cofre: rz }, extra);
+  for (let n = 1; n <= 30; n++) {
+    if (n <= 4) T.premios[n] = { dinero: 100 + 50 * (n - 1) };
+    else if (n <= 9) T.premios[n] = { dinero: 300 + 50 * (n - 6), nucleos: 1 };
+    else if (n <= 14) T.premios[n] = { dinero: 500 + 50 * (n - 11), nucleos: 2 };
+    else if (n <= 19) T.premios[n] = { dinero: 700 + 50 * (n - 16), nucleos: 3 };
+    else if (n <= 24) T.premios[n] = { dinero: 900 + 50 * (n - 21), nucleos: 4 };
+    else T.premios[n] = { dinero: 1100 + 50 * (n - 26), nucleos: 5 };
+  }
+  T.premios[5] = cofre('comun', { dinero: 300, objetos: { muro_emergencia: 1 } });
+  T.premios[10] = cofre('raro', { dinero: 600, nucleos: 3, objetos: { refuerzos: 1 } });
+  T.premios[15] = cofre('raro', { dinero: 800, nucleos: 5, objetos: { muro_emergencia: 1, refuerzos: 1 } });
+  T.premios[20] = cofre('epico', { dinero: 1200, nucleos: 8, monster: 'atalayo' });
+  T.premios[25] = cofre('epico', { dinero: 1500, nucleos: 10, objetos: { refuerzos: 2 } });
+  T.premios[30] = cofre('legendario', { dinero: 3000, nucleos: 20, monster: 'titanor', titulo: 'conquistador_torre' });
+  C.TORRE = T;
+  // 0.7 · Jefes de la torre: en las plantas de jefe sale un jefe final de la campaña (su arte y sus mecánicas), que rota cada semana.
+  // Planta 10: Mundo 1 o 2 · planta 20: Mundo 3, 4 o 5 · planta 30: Mundo 6 o 7. La elección es fija para cada semana (lunes local).
+  // Su vida se iguala, como mínimo, a la del jefe original de esa planta, y además sube con la fuerza de la planta.
+  T.jefesPorPlanta = { 10: [1, 2], 20: [3, 4, 5], 30: [6, 7] };
+  const jefeDeMundo = w => { const nv = C.NIVELES.find(x => x.id === w * 10) || C.NIVELES.find(x => x.mundo === w && x.jefe); let j = null;   // jefe final = último nivel del mundo
+    if (nv) for (const o of nv.oleadas) for (const k of Object.keys(o.aliens)) if (C.ALIENS[k] && C.ALIENS[k].jefe) j = j || k; return j; };
+  const lunes = f => { const d = new Date(f || Date.now()); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+  // semana: 'AAAA-MM-DD' del lunes (PR.semanaLocal) o una fecha; devuelve un número de semana estable
+  T.numSemana = semana => { let d; if (typeof semana === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(semana)) { const [y, m, dd] = semana.split('-').map(Number); d = Date.UTC(y, m - 1, dd); }
+    else { const l = lunes(semana); d = Date.UTC(l.getFullYear(), l.getMonth(), l.getDate()); } return Math.round(d / 864e5 / 7); };
+  C.jefeTorre = (n, semana) => {
+    const op = T.jefesPorPlanta[n]; if (!op) return null; const w = T.numSemana(semana), k = { 10: 0, 20: 1, 30: 1 }[n] || 0;
+    const mundo = op[((w + k) % op.length + op.length) % op.length], clase = jefeDeMundo(mundo);
+    return { planta: n, mundo, clase, nombre: C.ALIENS[clase].nombre.replace(/\s*\(jefe\)\s*$/, ''), mundoNombre: (C.MUNDOS.find(x => x.id === mundo) || {}).nombre || 'Mundo ' + mundo };
+  };
+  // Plantas normales: cada semana se cuela un alien «invitado» de otro mundo (con su vida total compensada para no romper el equilibrio)
+  const POOL_INV = (() => { const v = new Set(); for (const nv of C.NIVELES) if (!nv.jefe) for (const o of nv.oleadas) for (const k of Object.keys(o.aliens)) { const d = C.ALIENS[k]; if (d && !d.jefe && !d.soloInvocado) v.add(k); } return [...v].sort(); })();
+  T.invitadoTorre = (n, semana) => POOL_INV.length ? POOL_INV[((T.numSemana(semana) * 7 + n * 3) % POOL_INV.length + POOL_INV.length) % POOL_INV.length] : null;
+  C.nivelTorre = (n, semana) => {
+    const base = C.NIVELES.find(x => x.id === T.nivelBase(n)); if (!base) return null;
+    const N = { id: 'torre_' + n, torre: true, planta: n, mundo: 'torre', nombre: 'Torre · planta ' + n, jefe: T.jefes.includes(n), energia: base.energia,
+      dinero: { primera: 0, repetir: 0 }, oleadas: JSON.parse(JSON.stringify(base.oleadas)), fuerza: +((base.fuerza || 1) * T.fuerza(n)).toFixed(3) };
+    const jt = N.jefe && C.jefeTorre(n, semana);
+    if (jt) {
+      for (const o of N.oleadas) for (const k of Object.keys(o.aliens)) if (C.ALIENS[k] && C.ALIENS[k].jefe && k !== jt.clase) {
+        const pvO = C.ALIENS[k].pv, pvN = C.ALIENS[jt.clase].pv, c = o.aliens[k]; delete o.aliens[k]; o.aliens[jt.clase] = (o.aliens[jt.clase] || 0) + c;
+        N.fuerzaAlien = Object.assign(N.fuerzaAlien || {}, { [jt.clase]: Math.ceil(Math.max(1, pvO / pvN) * 1000) / 1000 });
+      }
+      N.jefeTorre = jt; N.nombre = 'Torre · planta ' + n + ' · ' + jt.nombre;
+    } else if (!N.jefe) {
+      const inv = T.invitadoTorre(n, semana), ya = new Set(N.oleadas.flatMap(o => Object.keys(o.aliens)));
+      let puesto = false;
+      if (inv && !ya.has(inv)) for (let i = 1; i < N.oleadas.length; i++) {
+        const o = N.oleadas[i], [k, c] = Object.entries(o.aliens).filter(([q]) => !C.ALIENS[q].jefe).sort((x, y) => y[1] - x[1])[0] || []; if (!k || c < 2) continue;
+        let quita = Math.max(1, Math.round(c / 4)); const pK = C.ALIENS[k].pv, pI = C.ALIENS[inv].pv;
+        if (pI > quita * pK * 1.2) quita = Math.round(pI / pK); if (quita >= c) continue;   // invitado muy duro: quita más de los suyos, o no entra en esta oleada
+        const pon = Math.max(1, Math.min(quita * 3, Math.round(quita * pK / pI)));
+        o.aliens[k] = c - quita; o.aliens[inv] = (o.aliens[inv] || 0) + pon; puesto = true;
+      }
+      N.invitado = puesto ? inv : null;
+    }
+    return N;
+  };
+  // Texto corto de un premio (lista de la torre, Ayuda y pantalla de premio)
+  C.textoPremio = (r, corto) => {
+    if (!r) return '';
+    const t = [];
+    if (r.cofre && corto) return (C.COFRES[r.cofre] || {}).nombre || 'Cofre';
+    if (r.dinero) t.push(String(r.dinero).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' monedas');
+    if (r.nucleos) t.push(r.nucleos + (r.nucleos === 1 ? ' núcleo' : ' núcleos'));
+    const NOM = { muro_emergencia: 'Muro de emergencia', refuerzos: 'Refuerzos' };
+    for (const [k, v] of Object.entries(r.objetos || {})) t.push(v + ' ' + (NOM[k] || k));
+    if (r.monster) t.push('Monster ' + C.MONSTER[r.monster].nombre + ' (' + C.RAREZAS[C.MONSTER[r.monster].rareza].nombre.toLowerCase() + ')');
+    if (r.titulo) t.push('título «' + C.TITULOS[r.titulo].nombre + '»');
+    return (r.cofre ? (C.COFRES[r.cofre] || {}).nombre + ': ' : '') + t.join(' + ');
+  };
+  // Modos de juego (botón «Modos de juego» del menú). Para añadir uno: una entrada aquí (y su pantalla en app.js, MODOS_ACCION).
+  // categoria: 'permanente' o 'temporal' · desbloqueo: { nivel } · desde/hasta (AAAA-MM-DD) para los temporales
+  C.MODOS = [
+    { id: 'torre', categoria: 'permanente', nombre: 'Torre de los Aliens', icono: 'torre_icono_modo', texto: '30 plantas con un premio en cada una. Se reinicia cada lunes.', desbloqueo: { nivel: 30, texto: 'Termina el Mundo 3' } },
+    { id: 'infinito', categoria: 'permanente', nombre: 'Modo infinito', icono: 'icono_modo_infinito', texto: 'Oleadas sin fin: aguanta todo lo que puedas y cobra por oleada.' }
+  ];
+  C.MODOS_CATEGORIAS = [{ id: 'permanente', nombre: 'Permanentes' }, { id: 'temporal', nombre: 'Temporales', vacio: 'Próximamente: aquí saldrán los eventos de tiempo limitado, como el del Monster infinito.' }];
+
+  // ======================= 0.8 · MUNDO 8 «CHATARRÓPOLIS» (71–80) Y EVENTO «MONSTER INFINITO» CON JEFES =======================
+  // Arte de Camachin (arte-camachin/mundo8 y jefes-infinito) importado con scripts/arte-importar-0.8.py (sin comprimir).
+  // Tuerca: eléctrico de apoyo, línea de 3 etapas. «Imán»: quita los escudos de los aliens de su fila (también el frontal del Mecha) y repara la defensa más dañada de al lado.
+  LINEA07('tuerca', ['Tuerca', 'Tuercón', 'Rey Tuerca'], { tipo: 'electrico', rol: 'distancia', recarga: 10, cadencia: 1.5, alcance: 9, proyectil: 9, mundoMin: 8, metal: true,
+    texto: 'Robot de chatarra eléctrico. Dispara chispas y su «Imán» quita los escudos de los aliens de su fila (también el escudo frontal del Mecha Chatarrero).' },
+    i => ({ coste: k3(i, 110, 130, 150), pv: k3(i, 460, 540, 640), danio: k3(i, 24, 30, 37),
+      habilidad: { id: 'iman', nombre: 'Imán', carga: k3(i, 24, 22, 20), efecto: 'iman', cura: k3(i, 300, 420, 560),
+        texto: 'Quita los escudos de todos los aliens de su fila (y el escudo frontal del Mecha) y repara ' + k3(i, 300, 420, 560) + ' de vida a la defensa más dañada de al lado.' } }));
+  Object.assign(C.ALIENS, {
+    chatarrin: { nombre: 'Chatarrín', tipo: 'neutro', pv: 420, vel: 0.22, dps: 20, armadura: 0.15, metal: true, rearma: { vida: 0.5 },
+      texto: 'Montón de chatarra con patas. La primera vez que cae se rearma y vuelve con la mitad de la vida. Es de metal: los rayos de la tormenta eléctrica saltan desde él.' },
+    dron_vigia: { nombre: 'Dron Vigía', tipo: 'neutro', pv: 240, vel: 0.36, dps: 0, vuela: true, metal: true, marca: { primera: 3, cada: 8, duracion: 6, factor: 1.25 },
+      texto: 'Dron que vuela (solo le dan los que atacan al aire). Marca una de tus defensas: durante 6 s recibe un 25 % más de daño.' },
+    jefe_chatarra: { nombre: 'Mecha Chatarrero (jefe)', tipo: 'neutro', pv: 26000, vel: 0.05, dps: 100, armadura: 0.25, jefe: true, metal: true,
+      escudoFrontal: { primera: 6, cada: 14, duracion: 6 }, lanza: { primera: 4, cada: 9, danio: 280, radio: 0, vuelo: 0.7 }, invoca: ['chatarrin', 'dron_vigia', 'chatarrin'], cadaInvoca: 10,
+      texto: 'Lanza coches a tus defensas, llama a Chatarrines y Drones y levanta un escudo frontal que lo para todo (el «Imán» de Tuerca lo quita).' },
+    // Evento Monster infinito · jefes (384 dp, no se voltean). filasOcupa 4 = los 5 carriles les disparan; vida +40 % para que el duelo no se acabe en un momento.
+    jefe_reina_enjambre: { nombre: 'Reina Enjambre (jefe)', tipo: 'neutro', pv: 12600, vel: 0.06, dps: 60, armadura: 0.1, jefe: true, filasOcupa: 4,
+      reina: { primerHuevo: 3, cadaHuevo: 8, primeraAbre: 5, cadaAbre: 11, abierto: 5, huevo: 'huevo_reina' },
+      texto: 'Pone huevos que se abren a los 6 s si no los rompes. Solo recibe daño cuando abre el abdomen (brillo rosa).' },
+    huevo_reina: { nombre: 'Huevo de la Reina', tipo: 'neutro', pv: 320, vel: 0, dps: 0, soloInvocado: true, eclosiona: { tras: 6, clases: ['mini', 'rapido', 'acidulo', 'enjambre', 'saltador'] },
+      texto: 'Rómpelo antes de 6 s o saldrá un alien.' },
+    jefe_titan_tormenta: { nombre: 'Titán Tormenta (jefe)', tipo: 'neutro', pv: 16800, vel: 0.05, dps: 70, armadura: 0.15, jefe: true, filasOcupa: 4,
+      titan: { primera: 4, cada: 20, climas: ['tormenta', 'lluvia', 'niebla'], rayo: { primera: 3, cada: 6, danio: 180 } },
+      texto: 'Cambia el clima cada 20 s (tormenta, lluvia o niebla) y lanza rayos a tus Monster. Al caer, se despeja.' }
+  });
+  // Climas de Chatarrópolis: apagón (solo se ve cerca: como la niebla, pero más) y tormenta eléctrica (rayos que saltan en el metal)
+  Object.assign(C.CLIMAS, {
+    apagon: { nombre: 'Apagón', icono: 'clima_apagon', color: '#9FB4FF', resumen: 'Se va la luz: los Monster a distancia y de área no ven a los aliens de las 4 últimas columnas salvo a los que atacan. Los eléctricos pegan un poco más.',
+      efectos: { vision: 5.0, danioTipo: { electrico: 1.15 } }, visual: { apagon: true, oscuro: 0.15 },
+      textoVision: 'Con el apagón solo se ve cerca: las últimas 4 columnas quedan a oscuras y los Monster a distancia y de área no ven a los aliens que hay allí, salvo a los que atacan. Farolillo da luz a su alrededor.' },
+    tormenta_electrica: { nombre: 'Tormenta eléctrica', icono: 'clima_tormenta_electrica', color: '#7FE0FF', resumen: 'Caen descargas (avisadas). Si dan en metal, saltan a la casilla vecina. Los eléctricos pegan más y no reciben daño.',
+      efectos: { danioTipo: { electrico: 1.25 }, rayos: { primera: 10, cada: 8, aviso: 1.5, danioAlien: 170, danioMonster: 100, inmunes: ['electrico'], cargaInmune: 25, alAlien: 0.5, arcoMetal: 0.6 } },
+      visual: { oscuro: 0.18, relampagos: true, electrica: true },
+      textoRayos: r => 'Cae una descarga cada ' + r.cada + ' s (se marca la casilla ' + String(r.aviso).replace('.', ',') + ' s antes): ' + r.danioAlien + ' de daño a los aliens y ' + r.danioMonster + ' a tus Monster. Si cae en un alien de metal salta a la casilla vecina. Los eléctricos no reciben daño y cargan su habilidad.' }
+  });
+  C.MUNDOS.push({ id: 8, nombre: 'Mundo 8 · Chatarrópolis', corto: 'Chatarrópolis', clave: 'chatarra', fondo: 'fondo_mundo_chatarra' });
+  C.MUNDOS_PROXIMAMENTE = C.MUNDOS_PROXIMAMENTE.filter(m => m.clave !== 'ciudad_abandonada');
+  C.NIVELES.push(
+    { id: 71, mundo: 8, nombre: 'Barrio de chabolas', energia: 740, dinero: { primera: 5100, repetir: 960 }, oleadas: [o(18, { grunon: 4, chatarrin: 2 }, 3), o(54, { chatarrin: 3, escudero: 2, platillin: 2 }, 2.6), o(100, { chatarrin: 4, magmito: 2, grunon: 4 }, 2.2), o(146, { chatarrin: 5, cenizo: 2, escudero: 3, platillin: 3 }, 1.6)] },
+    { id: 72, mundo: 8, nombre: 'Calles sin luz', clima: 'apagon', energia: 745, dinero: { primera: 5150, repetir: 970 }, oleadas: [o(16, { chatarrin: 3, grunon: 3 }, 2.8), o(52, { dron_vigia: 2, chatarrin: 3, medico_gris: 1 }, 2.6), o(98, { chatarrin: 3, fumarolo: 1, alien_casco: 2 }, 2.2), o(146, { chatarrin: 5, dron_vigia: 2, grunon: 5 }, 1.5)] },
+    { id: 73, mundo: 8, nombre: 'El canal tóxico', energia: 750, dinero: { primera: 5200, repetir: 980 }, oleadas: [o(16, { dron_vigia: 2, grunon: 4 }, 3), o(52, { chatarrin: 3, setoxico: 1, platillin: 2 }, 2.6), unica(96, { chatarrin: 4, rapido: 3 }, '¡Chatarra por un solo carril!'), o(128, { chatarrin: 4, dron_vigia: 2, escudero: 2 }, 2.1), o(172, { chatarrin: 5, cenizo: 3, grunon: 6 }, 1.5)] },
+    { id: 74, mundo: 8, nombre: 'El desguace', clima: 'tormenta_electrica', energia: 760, dinero: { primera: 5250, repetir: 990 }, oleadas: [o(16, { chatarrin: 3, grunon: 3 }, 3), o(52, { dron_vigia: 2, chatarrin: 3, mosquiton: 2 }, 2.6), o(98, { chatarrin: 3, fumarolo: 2, alien_bomba: 2 }, 2.2), o(146, { chatarrin: 6, dron_vigia: 2, platillin: 3 }, 1.5)] },
+    { id: 75, mundo: 8, nombre: 'Montañas de chatarra', clima: 'apagon', energia: 770, dinero: { primera: 5300, repetir: 1000 }, oleadas: [o(16, { chatarrin: 4, platillin: 2 }, 2.8), o(52, { dron_vigia: 3, setoxico: 1, magmito: 3 }, 2.4), o(100, { chatarrin: 3, medico_gris: 2, alien_casco: 3 }, 2.1), o(148, { chatarrin: 5, dron_vigia: 3, cenizo: 2, escudero: 3 }, 1.5)] },
+    { id: 76, mundo: 8, nombre: 'Charca de aceite', energia: 775, dinero: { primera: 5350, repetir: 1010 }, oleadas: [o(16, { chatarrin: 3, grunon: 3 }, 2.8), o(52, { dron_vigia: 2, chupon: 2, medico_gris: 1 }, 2.5), unica(98, { chatarrin: 3, escudero: 2 }, '¡Muro de chatarra por un carril!'), o(128, { chatarrin: 5, dron_vigia: 2, platillin: 3 }, 2.1), o(172, { chatarrin: 5, cenizo: 3, grunon: 6 }, 1.4)] },
+    { id: 77, mundo: 8, nombre: 'Fábrica abandonada', clima: 'tormenta_electrica', energia: 785, dinero: { primera: 5400, repetir: 1020 }, oleadas: [o(16, { chatarrin: 4, mosquiton: 2 }, 2.6), o(52, { dron_vigia: 3, fumarolo: 1, setoxico: 1 }, 2.4), o(100, { medico_gris: 2, alien_casco: 3, alien_bomba: 2, chatarrin: 3 }, 2.1), o(148, { chatarrin: 6, dron_vigia: 3, grunon: 5 }, 1.4)] },
+    { id: 78, mundo: 8, nombre: 'Cadena de montaje', clima: 'apagon', energia: 790, dinero: { primera: 5450, repetir: 1030 }, oleadas: [o(16, { grunon: 5, chatarrin: 3 }, 2.6), o(52, { dron_vigia: 3, cenizo: 2, chupon: 2 }, 2.4), unica(98, { alien_saltacarril: 3, rapido: 4 }, '¡Estampida en la fábrica!'), o(128, { escudero: 4, chatarrin: 4, enjambre: 3 }, 2), o(176, { chatarrin: 6, dron_vigia: 3, fumarolo: 2, grunon: 6 }, 1.3)] },
+    { id: 79, mundo: 8, nombre: 'Patio de la fábrica', clima: 'tormenta_electrica', energia: 800, dinero: { primera: 5500, repetir: 1040 }, oleadas: [o(16, { chatarrin: 5, dron_vigia: 1 }, 2.4), o(52, { fumarolo: 2, chatarrin: 3, medico_gris: 2 }, 2.2), o(100, { escudero: 4, alien_casco: 3, platillin: 4, dron_vigia: 2 }, 2), o(152, { chatarrin: 6, dron_vigia: 3, cenizo: 3, grunon: 7, nave: 1 }, 1.3)] },
+    { id: 80, mundo: 8, nombre: 'El Mecha Chatarrero', clima: 'tormenta_electrica', jefe: true, energia: 820, dinero: { primera: 6000, repetir: 1100 }, oleadas: [o(18, { chatarrin: 4, dron_vigia: 2 }, 3), o(55, { chatarrin: 3, cenizo: 2, platillin: 2 }, 2.6), o(110, { jefe_chatarra: 1 }, 1, { fila: 2 }), o(126, { chatarrin: 4, dron_vigia: 2, medico_gris: 2 }, 2.2)] }
+  );
+  C.NIVELES.forEach(n => { if (n.id > 70 && n.id <= 80) n.fuerza = +(2.7 + 0.05 * (n.id - 71)).toFixed(2); });   // un poco por encima del Mundo 7 (2,20 → 2,65)
+  Object.assign(C.PRIMERA_VICTORIA_REGALO, { 73: { monster: 'tuerca_1' } });
+  C.LOGROS = C.LOGROS.concat([
+    { id: 'mundo8', nombre: 'Chatarra reciclada', meta: 1, evento: 'mundo8', tipo: 'logro', premio: { sobre: 'legendario', xp: 650 }, texto: 'Supera el mundo 8.' },
+    { id: 'jefe3_80', nombre: 'Mecha desguazado', meta: 1, evento: 'jefe3_80', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota al Mecha Chatarrero (nivel 80) con 3 estrellas.' }
+  ]);
+
+  // ---------- Evento temporal «Monster infinito»: el modo infinito con un JEFE que cambia cada lunes ----------
+  // Para añadir un jefe: una entrada más en esta lista (id de C.ALIENS con su arte en img/aliens/alien_<id>_*). Rotan en orden, una semana cada uno.
+  C.JEFES_EVENTO_INFINITO = ['jefe_reina_enjambre', 'jefe_titan_tormenta'];
+  C.jefeEventoInfinito = semana => { const L = C.JEFES_EVENTO_INFINITO, w = C.TORRE.numSemana(semana); return L[((w % L.length) + L.length) % L.length]; };
+  // Oleada n del evento: la del infinito, pero cada 5 oleadas sale el jefe de la semana (en lugar de Comandante/Nodriza/Leviatán), cada vez más fuerte
+  C.oleadaEventoInfinito = (n, jefe) => {
+    const o = C.oleadaInfinita(n); if (n % 5) return o;
+    for (const k of ['comandante', 'nodriza', 'leviatan']) delete o.aliens[k];
+    o.aliens[jefe] = 1; o.fuerza = { [jefe]: +(1 + 0.35 * (n / 5 - 1)).toFixed(2) }; return o;
+  };
+  C.nivelEventoInfinito = semana => { const jefe = C.jefeEventoInfinito(semana);
+    return Object.assign(C.nivelInfinito(), { id: 'infinito', evento: 'monster_infinito', fondo: 'fondo_infinito_destruccion', nombre: 'Monster infinito · ' + C.ALIENS[jefe].nombre.replace(/\s*\(jefe\)\s*$/, ''), jefeEvento: jefe, oleadas: [C.oleadaEventoInfinito(1, jefe)] }); };
+  C.MODOS.push({ id: 'monster_infinito', categoria: 'temporal', nombre: 'Monster infinito', icono: 'icono_evento_infinito', texto: 'Oleadas sin fin y, cada 5, el jefe de la semana. El jefe cambia cada lunes.' });
+
   g.MVA_CONFIG = C;
   if (typeof module !== 'undefined' && module.exports) module.exports = C;
 })(typeof window !== 'undefined' ? window : globalThis);

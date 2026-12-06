@@ -93,7 +93,7 @@
     // Logros permanentes nuevos que ya se cumplían (mundos y jefes superados, colección, evoluciones finales, récord del infinito)
     if (antes < 5 && g.KKLogros && c.LOGROS) {
       p.logros = g.KKLogros.asegurar(p.logros);
-      for (const m of [1, 2, 3, 4, 5]) if (nivelSuperado(p, m * 10)) g.KKLogros.poner(p.logros, c.LOGROS, 'mundo' + m, 1);
+      for (const m of (c.MUNDOS || []).map(w => w.id)) if (nivelSuperado(p, m * 10)) g.KKLogros.poner(p.logros, c.LOGROS, 'mundo' + m, 1);
       if (p.infinito.oleadas) for (const l of c.LOGROS.filter(l => l.evento === 'infinito_oleadas')) g.KKLogros.poner(p.logros, c.LOGROS, l.id, p.infinito.oleadas);
       const n = desbloqueados(p).length; for (const l of c.LOGROS.filter(l => l.evento === 'desbloqueados')) g.KKLogros.poner(p.logros, c.LOGROS, l.id, n);
     }
@@ -168,21 +168,21 @@
     return { tipo: 'monster', id, nuevo: false, fragmentos: n };
   }
   function darFragmentos(p, n, id, azar) {
-    const ids = Object.keys(C().MONSTER);
+    const ids = Object.keys(C().MONSTER).filter(id => !C().MONSTER[id].exclusivo);
     const elegido = id || azarPor(azar).elegir(desbloqueados(p).length ? desbloqueados(p) : ids);
     p.coleccion[elegido].fragmentos += n; return { tipo: 'fragmentos', id: elegido, n };
   }
 
   // ---------- Sobres ----------
   function sortearMonster(c, pesos, azar, mundo) {
-    const vale = id => !mundo || !(c.MONSTER[id].mundoMin > mundo);
+    const vale = id => !c.MONSTER[id].exclusivo && (!mundo || !(c.MONSTER[id].mundoMin > mundo));   // 0.7: los exclusivos de la torre nunca salen en sobres
     const rareza = azar.ponderado(pesos);
     const lista = Object.keys(c.MONSTER).filter(id => c.MONSTER[id].rareza === rareza && vale(id));
     return azar.elegir(lista.length ? lista : Object.keys(c.MONSTER).filter(vale));
   }
   function contenidoSobre(p, cat, azar) {
     const c = C(), s = c.SOBRES[cat], a = azarPor(azar), cartas = [], mundo = p ? mundoMaximo(p) : 0;
-    const vale = id => !(c.MONSTER[id].mundoMin > mundo);
+    const vale = id => !c.MONSTER[id].exclusivo && !(c.MONSTER[id].mundoMin > mundo);
     for (let i = 0; i < s.cartas; i++) {
       if (a.siguiente() < s.probMonster) cartas.push({ m: sortearMonster(c, s.pesos, a, mundo) });
       else { const id = sortearMonster(c, s.pesos, a, mundo); cartas.push({ f: id, n: a.entero(s.fragmentos[0], s.fragmentos[1]) }); }
@@ -193,7 +193,7 @@
       for (let i = cartas.length - 1; i >= 0 && falta > 0; i--) if (!esRaro(cartas[i])) { const id = a.elegir(raros); if (cartas[i].m) cartas[i].m = id; else cartas[i].f = id; falta--; }
     }
     if (s.garantiza) {
-      const orden = ['comun', 'raro', 'epico'], min = orden.indexOf(s.garantiza);
+      const orden = ['comun', 'raro', 'epico', 'legendario'], min = orden.indexOf(s.garantiza);
       if (!cartas.some(x => x.m && orden.indexOf(c.MONSTER[x.m].rareza) >= min)) {
         const lista = Object.keys(c.MONSTER).filter(id => orden.indexOf(c.MONSTER[id].rareza) >= min && vale(id));
         cartas[cartas.length - 1] = { m: a.elegir(lista) };
@@ -397,26 +397,35 @@
   // Fin del modo infinito: «Terminar y cobrar» (cobrar: true) o derrota pagan lo mismo por oleadas superadas (C.pagoInfinito); cobrar no cuenta como derrota
   function terminarInfinito(p, res = {}) {
     const c = C(), f = res.fecha, superadas = Math.max(0, res.oleadasSuperadas !== undefined ? res.oleadasSuperadas | 0 : Math.max(0, (res.oleadas | 0) - 1));
-    const oleadas = res.oleadas || superadas, puntos = res.puntos || 0, rec = p.infinito || (p.infinito = { oleadas: 0, puntos: 0 });
+    const oleadas = res.oleadas || superadas, puntos = res.puntos || 0;
+    // 0.8 · evento «Monster infinito»: récord aparte por semana (y jefe); el récord del infinito normal no cambia
+    let rec = p.infinito || (p.infinito = { oleadas: 0, puntos: 0 });
+    if (res.evento) { const e = p.infinitoEvento; rec = p.infinitoEvento = e && e.semana === res.evento.semana ? e : { semana: res.evento.semana, jefe: res.evento.jefe, oleadas: 0, puntos: 0 }; }
     const recordOleadas = superadas > (rec.oleadas || 0), recordPuntos = puntos > (rec.puntos || 0);
     if (recordOleadas) rec.oleadas = superadas;
     if (recordPuntos) rec.puntos = puntos;
     rec.ultimo = { oleadas, superadas, puntos, matados: res.matados || 0, tiempo: res.tiempo || 0, cobrado: !!res.cobrar };
     p.estadisticas.partidas++; p.estadisticas.infinitos++; if (!res.cobrar) p.estadisticas.derrotas++;
     contarBatalla(p, res, f);
-    avance(p, 'infinito_oleada', superadas, f); avance(p, 'infinito_oleadas', rec.oleadas, f);
+    avance(p, 'infinito_oleada', superadas, f); avance(p, 'infinito_oleadas', Math.max(rec.oleadas, (p.infinito || {}).oleadas || 0), f);
     let dinero = c.pagoInfinito ? c.pagoInfinito(superadas) : Math.min(400, 10 + superadas * 8);
     if (res.doble) dinero *= 2;
     p.dinero += dinero;
     const nucleos = c.NUCLEOS && c.NUCLEOS.infinito ? c.NUCLEOS.infinito(superadas) : 0; p.nucleos = (p.nucleos || 0) + nucleos;   // 0.5.1
     const xp = Math.round((c.PASE.xpDerrota || 10) + superadas * 4); darXpPase(p, xp, f);
-    return { dinero, xp, nucleos, superadas, recordOleadas, recordPuntos, rec, cobrado: !!res.cobrar };
+    return { dinero, xp, nucleos, superadas, recordOleadas, recordPuntos, rec, cobrado: !!res.cobrar, evento: res.evento || null };
   }
 
   // ---------- 0.5.1 · Códigos (botón «Código»): cada uno se canjea una vez por partida guardada ----------
   const normalizarCodigo = t => String(t || '').trim().toLowerCase().replace(/\s+/g, '');
   function canjearCodigo(p, texto, fecha) {   // kk-comun KKCodigos (una vez por partida); si no está cargado, la versión propia
     const c = C(); if (!p.codigos || typeof p.codigos !== 'object') p.codigos = {};
+    const k0 = normalizarCodigo(texto), d0 = (c.CODIGOS || {})[k0];
+    if (d0 && d0.repetible) {   // 0.7: códigos repetibles (greenmoney): se canjean todas las veces que se quiera
+      const reg = p.codigos[k0] && typeof p.codigos[k0] === 'object' ? p.codigos[k0] : { veces: 0 };
+      reg.veces = (reg.veces || 0) + 1; reg.ultima = Date.now(); p.codigos[k0] = reg;
+      return { ok: true, codigo: k0, texto: d0.texto, repetible: true, veces: reg.veces, resultado: darRecompensa(p, d0.premio, null, fecha) };
+    }
     if (g.KKCodigos) {
       const r = g.KKCodigos.crear(c.CODIGOS || {}).canjear(p.codigos, texto, { fecha, puede: def => def.premio.premium && p.premium ? 'Ya tenías el pase premium' : null });
       if (!r.ok) return { ok: false, motivo: r.motivo };
@@ -440,8 +449,9 @@
     if (!p.tiendaNucleos || p.tiendaNucleos.dia !== dia) p.tiendaNucleos = { dia, compras: {} };
     // candidatos: los que pueden salir ya en sobres (según el mundo) y no están al máximo; con semilla del día y de la partida (siempre los mismos ese día)
     const mundo = mundoMaximo(p), lleno = id => { const m = p.coleccion[id]; return m && m.desbloqueado && m.nivel >= c.NIVEL_MAX; };
-    let cand = Object.keys(c.MONSTER).filter(id => !(c.MONSTER[id].mundoMin > mundo) && !lleno(id));
-    if (cand.length < T.monsterPorDia) cand = Object.keys(c.MONSTER).filter(id => !(c.MONSTER[id].mundoMin > mundo));
+    const vale = id => !c.MONSTER[id].exclusivo && !(c.MONSTER[id].mundoMin > mundo);   // 0.7: sin los exclusivos de la torre
+    let cand = Object.keys(c.MONSTER).filter(id => vale(id) && !lleno(id));
+    if (cand.length < T.monsterPorDia) cand = Object.keys(c.MONSTER).filter(vale);
     const a = g.KKAzar.crear(hashTexto(dia + '|' + (p.id || ''))), lista = a.barajar(cand.slice()).slice(0, T.monsterPorDia);
     const fin = new Date(fecha); fin.setHours(24, 0, 0, 0);
     return { dia, msRestantes: fin - fecha, nucleos: p.nucleos || 0, max: T.maxPorDia,
@@ -470,6 +480,63 @@
       codigos: Object.keys(p.codigos || {}), estrellas: estrellasTotales(p), estrellasMax: c.NIVELES.length * 3, sobreGratis: sobreGratis(p) };
   }
 
+
+  // ---------- 0.7 · Torre por niveles (modo permanente, se abre al terminar el Mundo 3) ----------
+  // Vuelve a la planta 1 cada lunes a las 00:00 (hora local); antes se puede reiniciar pagando C.TORRE.costeReinicio núcleos.
+  function semanaLocal(f = new Date()) { const d = new Date(f); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return diaLocal(d); }
+  function torreDisponible(p) { const T = C().TORRE; return !!T && nivelSuperado(p, T.desbloqueo.nivel); }
+  function estadoTorre(p, fecha = new Date()) {
+    const c = C(), T = c.TORRE, sem = semanaLocal(fecha);
+    if (!p.torre || typeof p.torre !== 'object') p.torre = { semana: sem, superadas: 0, mejor: 0, completas: 0, reinicios: 0, victorias: 0 };
+    let reiniciada = false;
+    if (p.torre.semana !== sem) { reiniciada = p.torre.superadas > 0; p.torre.semana = sem; p.torre.superadas = 0; }
+    const lunes = new Date(fecha); lunes.setHours(0, 0, 0, 0); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7) + 7);
+    const sup = p.torre.superadas;
+    return { disponible: torreDisponible(p), desbloqueo: T.desbloqueo, superadas: sup, actual: sup >= T.plantas ? null : sup + 1, completa: sup >= T.plantas, mejor: p.torre.mejor || 0,
+      completas: p.torre.completas || 0, reinicios: p.torre.reinicios || 0, costeReinicio: T.costeReinicio, puedeReiniciar: sup > 0 && (p.nucleos || 0) >= T.costeReinicio,
+      proximoReinicio: lunes, msReinicio: lunes - fecha, reiniciada, semana: sem,
+      plantas: Array.from({ length: T.plantas }, (_, i) => { const n = i + 1; return { n, jefe: T.jefes.includes(n), jefeTorre: c.jefeTorre ? c.jefeTorre(n, sem) : null, premio: T.premios[n], estado: n <= sup ? 'superada' : n === sup + 1 ? 'actual' : 'bloqueada' }; }) };
+  }
+  function darPremioTorre(p, r, fecha) {   // un premio de planta o el contenido de un cofre: monedas, núcleos, objetos, Monster y título
+    const c = C(), items = [];
+    if (r.dinero) { p.dinero += r.dinero; items.push({ tipo: 'dinero', n: r.dinero }); }
+    if (r.nucleos) { p.nucleos = (p.nucleos || 0) + r.nucleos; items.push({ tipo: 'nucleos', n: r.nucleos }); }
+    for (const [id, n] of Object.entries(r.objetos || {})) { p.objetos[id] = (p.objetos[id] || 0) + n; items.push({ tipo: 'objeto', id, n }); }
+    if (r.monster) items.push(darMonster(p, r.monster));
+    if (r.titulo) { if (!p.titulos || typeof p.titulos !== 'object') p.titulos = {}; const nuevo = !p.titulos[r.titulo]; if (nuevo) p.titulos[r.titulo] = (fecha || new Date()).getTime ? (fecha || new Date()).getTime() : Date.now();
+      if (!p.titulo) p.titulo = r.titulo; items.push({ tipo: 'titulo', id: r.titulo, nombre: c.TITULOS[r.titulo].nombre, nuevo }); }
+    return items;
+  }
+  function terminarTorre(p, planta, gano, op = {}) {
+    const c = C(), T = c.TORRE, f = op.fecha || new Date(), e = estadoTorre(p, f);
+    if (!e.disponible) return { ok: false, motivo: T.desbloqueo.texto };
+    if (planta !== e.actual) return { ok: false, motivo: 'Esa planta no toca ahora' };
+    p.estadisticas.partidas++; contarBatalla(p, op, f);
+    if (!gano) { p.estadisticas.derrotas++; darXpPase(p, c.PASE.xpDerrota, f); return { ok: true, gano: false, planta, premio: null, items: [] }; }
+    p.estadisticas.victorias++; p.torre.victorias = (p.torre.victorias || 0) + 1;
+    p.torre.superadas = planta; if (planta > (p.torre.mejor || 0)) p.torre.mejor = planta;
+    const r = T.premios[planta], items = darPremioTorre(p, r, f), completa = planta >= T.plantas;
+    if (completa) p.torre.completas = (p.torre.completas || 0) + 1;
+    const xp = c.PASE.xpVictoria + 4 * planta; darXpPase(p, xp, f);
+    avance(p, 'victoria', 1, f); avance(p, 'torre', 1, f); avance(p, 'desbloqueados', desbloqueados(p).length, f);
+    return { ok: true, gano: true, planta, premio: r, cofre: r.cofre || null, items, xp, completa, siguiente: completa ? null : planta + 1, subidaPase: p.ultimaSubidaPase || null };
+  }
+  function reiniciarTorre(p, fecha = new Date()) {
+    const c = C(), e = estadoTorre(p, fecha);
+    if (!e.disponible) return { ok: false, motivo: c.TORRE.desbloqueo.texto };
+    if (e.superadas === 0) return { ok: false, motivo: 'La torre ya está en la planta 1' };
+    if ((p.nucleos || 0) < c.TORRE.costeReinicio) return { ok: false, motivo: 'Te faltan ' + (c.TORRE.costeReinicio - (p.nucleos || 0)) + ' núcleos' };
+    p.nucleos -= c.TORRE.costeReinicio; p.torre.superadas = 0; p.torre.reinicios = (p.torre.reinicios || 0) + 1;
+    return { ok: true, coste: c.TORRE.costeReinicio, nucleos: p.nucleos };
+  }
+  // Modos de juego (C.MODOS): disponibles, bloqueados y temporales activos
+  function estadoModos(p, fecha = new Date()) {
+    const c = C(), dia = diaLocal(fecha);
+    return (c.MODOS_CATEGORIAS || []).map(cat => ({ id: cat.id, nombre: cat.nombre, vacio: cat.vacio,
+      modos: (c.MODOS || []).filter(m => m.categoria === cat.id && (!m.desde || dia >= m.desde) && (!m.hasta || dia <= m.hasta))
+        .map(m => Object.assign({}, m, { bloqueado: !!(m.desbloqueo && !nivelSuperado(p, m.desbloqueo.nivel)) })) }));
+  }
+
   // ---------- Final de un nivel ----------
   function terminarNivel(p, idNivel, gano, op = {}) {
     const c = C(), N = c.NIVELES.find(n => n.id === idNivel); if (!N) throw new Error('Nivel desconocido');
@@ -493,7 +560,8 @@
     if (gano) { avance(p, 'victoria', 1, f); if ((op.estrellas || 1) >= 3) avance(p, 'tres_estrellas', 1, f);
       if (dif === 'dificil') { p.estadisticas.victoriasDificil++; avance(p, 'victoria_dificil', 1, f); if (N.jefe) avance(p, 'jefe_dificil', 1, f); }
       if (N.jefe) { avance(p, 'jefe', 1, f); if ((op.estrellas || 1) >= 3) avance(p, 'jefe3_' + idNivel, 1, f); }
-      if (idNivel % 10 === 0) avance(p, 'mundo' + (idNivel / 10), 1, f); }
+      if (idNivel % 10 === 0) avance(p, 'mundo' + (idNivel / 10), 1, f);
+      if (c.climaDe && c.climaDe(N)) avance(p, 'victoria_clima', 1, f); }   // 0.6 · batallas ganadas con clima
     avance(p, 'desbloqueados', desbloqueados(p).length, f);
     const sig = c.NIVELES.find(n => n.id === idNivel + 1);
     return { gano, primera, dinero, xp, regalo, dificultad: dif, doble: !!op.doble, estrellas: gano ? (op.estrellas || 1) : 0, siguiente: gano && sig ? idNivel + 1 : null, subidaPase: p.ultimaSubidaPase || null };
@@ -504,6 +572,6 @@
     abrirSobre, contenidoSobre, sincronizarPase, migrarRetirados, estadoPase, darXpPase, reclamarPase, reclamarPaseTodo, darRecompensa, terminarNivel,
     costeEvolucionar, evolucionar, avance, estadoMisiones, misionesPendientes, reclamarMision, estadoDiario, reclamarDiario, estadoLogros, reclamarLogro, terminarInfinito,
     estadoGlobales, elegirGlobales, globalDesbloqueada, globalDisponible, comprarObjeto, empezarBatalla, consumirObjeto,
-    canjearCodigo, normalizarCodigo, tiendaNucleos, comprarConNucleos, inventario, premiumActivo, nucleosSobre, diaLocal };
+    canjearCodigo, normalizarCodigo, semanaLocal, torreDisponible, estadoTorre, terminarTorre, reiniciarTorre, darPremioTorre, estadoModos, tiendaNucleos, comprarConNucleos, inventario, premiumActivo, nucleosSobre, diaLocal };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.MVAProgreso;
 })(typeof window !== 'undefined' ? window : globalThis);
