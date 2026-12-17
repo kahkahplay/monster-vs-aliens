@@ -1,0 +1,169 @@
+{
+ "frames": {
+  "efecto_laser_haz_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_laser_haz_01": {
+   "frame": {
+    "x": 1352,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_laser_haz_02": {
+   "frame": {
+    "x": 2704,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_laser_haz_03": {
+   "frame": {
+    "x": 4056,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_laser_haz_04": {
+   "frame": {
+    "x": 5408,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_laser_haz_05": {
+   "frame": {
+    "x": 6760,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1350,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 1350,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "efecto_laser_haz.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 8110,
+   "h": 130
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pivot (0.5, 1.0)",
+  "fotograma_evento": 1
+ }
+}

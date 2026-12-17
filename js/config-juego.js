@@ -1046,6 +1046,173 @@
     return Object.assign(C.nivelInfinito(), { id: 'infinito', evento: 'monster_infinito', fondo: 'fondo_infinito_destruccion', nombre: 'Monster infinito · ' + C.ALIENS[jefe].nombre.replace(/\s*\(jefe\)\s*$/, ''), jefeEvento: jefe, oleadas: [C.oleadaEventoInfinito(1, jefe)] }); };
   C.MODOS.push({ id: 'monster_infinito', categoria: 'temporal', nombre: 'Monster infinito', icono: 'icono_evento_infinito', texto: 'Oleadas sin fin y, cada 5, el jefe de la semana. El jefe cambia cada lunes.' });
 
+  // ======================= 0.9 · MUNDOS 9 «GLACIAR PRISMA», 10 «LA LUNA» Y 11 «LA NAVE NODRIZA» (FINAL) · MÁS JEFES DEL MONSTER INFINITO =======================
+  // Mundo 9: arte final de Camachin (arte-camachin/mundo9, scripts/arte-importar-0.9.py). Mundos 10 y 11 y los jefes Coloso/Devorador: ARTE PROVISIONAL
+  // (arte prestado con tinte) hasta que Camachin entregue el suyo; sus IDS son provisionales y están TODOS aquí, en C.IDS_09, para cambiarlos en un solo sitio.
+  C.VERSION_PERFIL = 7;   // 7 = mundos 9–11 y el final del juego (perfil.final). Los anteriores se migran solos (logica/progreso.js)
+  C.IDS_09 = {
+    m10: { monster: 'lunejo', alienA: 'selenita', alienB: 'meteorin', jefe: 'jefe_luna' },
+    m11: { monster: 'astro', alienA: 'soldado_nodriza', alienB: 'nanodron', jefe: 'jefe_final' },
+    infinito: { coloso: 'jefe_coloso_nodriza', devorador: 'jefe_devorador_mundos' }
+  };
+  const I10 = C.IDS_09.m10, I11 = C.IDS_09.m11, IINF = C.IDS_09.infinito;
+  const A9 = (...pares) => { const r = {}; for (let i = 0; i < pares.length; i += 2) r[pares[i]] = pares[i + 1]; return r; };   // A9('id', n, …) → { id: n } (con ids variables)
+  // ---------- Monster nuevos (líneas de 3 etapas) ----------
+  // Copo (Camachin, mundo 9): «tipo hielo» → Agua para no tocar la tabla de tipos. Su escarcha frena un poco y el «Aliento helado» frena toda su fila.
+  LINEA07('copo', ['Copo', 'Copetón', 'Gran Yeti'], { tipo: 'agua', rol: 'distancia', recarga: 10, cadencia: 1.5, alcance: 9, proyectil: 9, mundoMin: 9, baba: { factor: 0.85, duracion: 1.2 },
+    texto: 'Yeti de hielo. Su escarcha frena un poco a los aliens y su «Aliento helado» congela el paso de toda su fila.' },
+    i => ({ coste: k3(i, 115, 135, 155), pv: k3(i, 480, 560, 660), danio: k3(i, 26, 32, 40),
+      habilidad: { id: 'aliento_helado', nombre: 'Aliento helado', carga: k3(i, 22, 21, 20), efecto: 'lento_carril', factor: k3(i, 0.5, 0.45, 0.4), duracion: k3(i, 3, 3.5, 4),
+        texto: 'Frena a todos los aliens de su fila a ' + k3(i, 'la mitad', 'menos de la mitad', 'menos de la mitad') + ' de velocidad durante ' + k3(i, '3', '3,5', '4') + ' s.' } }));
+  // Monster del Mundo 10 · Lunejo, conejo lunar (arte final de Camachin, mundo10/LEEME). Camachin lo define «tipo lunar»: en el juego cuenta como tierra (roca lunar).
+  // «Polvo de luna» (pasiva): sus disparos atraviesan al primer alien (dan también al de detrás) y hacen +50 % de daño a los blindados.
+  LINEA07(I10.monster, ['Lunejo', 'Lunejón', 'Gran Lunejo'], { tipo: 'tierra', rol: 'distancia', recarga: 10, cadencia: 1.6, alcance: 9, proyectil: 7, perfora: 2, antiBlindado: 1.5, proyectilArte: 'lunar', mundoMin: 10,
+    texto: 'Conejo lunar. «Polvo de luna»: sus disparos atraviesan al primer alien y hacen +50 % de daño a los blindados (Meteorín, Rey Cráter…).' },
+    i => ({ coste: k3(i, 130, 150, 175), pv: k3(i, 460, 540, 640), danio: k3(i, 30, 37, 46),
+      habilidad: { id: 'luna_llena', nombre: 'Luna llena', carga: k3(i, 30, 28, 26), efecto: 'dano_suelo', danio: k3(i, 150, 210, 290),
+        texto: 'Cae polvo de luna sobre todos los aliens del suelo: ' + k3(i, 150, 210, 290) + ' de daño a cada uno.' } }));
+  // Monster del Mundo 11 · Astro, astronauta robot (arte final de Camachin, mundo11/LEEME): eléctrico a distancia, antiaéreo; «Campo de fuerza» protege a los de alrededor
+  LINEA07(I11.monster, ['Astrín', 'Astrón', 'Gran Astro'], { tipo: 'electrico', rol: 'distancia', recarga: 11, cadencia: 1.3, alcance: 9, proyectil: 10, mundoMin: 11, antiaereo: 1.4, proyectilArte: 'astro',
+    texto: 'Astronauta robot. Dispara rayos que dan fuerte a los voladores y su «Campo de fuerza» protege a los Monster de alrededor.' },
+    i => ({ coste: k3(i, 130, 150, 175), pv: k3(i, 500, 590, 690), danio: k3(i, 30, 38, 47),
+      habilidad: { id: 'campo_fuerza', nombre: 'Campo de fuerza', carga: k3(i, 26, 24, 22), efecto: 'escudo', factor: k3(i, 0.5, 0.45, 0.4), duracion: k3(i, 5, 6, 7),
+        texto: 'Los Monster de alrededor (3×3) reciben ' + k3(i, 'la mitad', 'un 55 % menos', 'un 60 % menos') + ' de daño durante ' + k3(i, 5, 6, 7) + ' s.' } }));
+  Object.assign(C.PRIMERA_VICTORIA_REGALO, { 83: { monster: 'copo_1' }, 93: { monster: I10.monster + '_1' }, 103: { monster: I11.monster + '_1' } });
+  // ---------- Aliens nuevos ----------
+  Object.assign(C.ALIENS, {
+    // Mundo 9 (Camachin)
+    escarchin: { nombre: 'Escarchín', tipo: 'neutro', pv: 380, vel: 0.26, dps: 18, armadura: 0.1, congela: { primera: 3, cada: 9, duracion: 2, alcance: 1.6 },
+      texto: 'Alien de escarcha. Congela 2 s al Monster que tiene delante: mientras está congelado, no ataca.' },
+    cristalino: { nombre: 'Cristalino', tipo: 'neutro', pv: 520, vel: 0.2, dps: 14, armadura: 0.2, alcance: 3, reflejaPrimero: { factor: 1 },
+      texto: 'Cuerpo de cristal: el primer disparo que recibe rebota contra el Monster que lo lanzó. Dispara cristales a 3 casillas.' },
+    jefe_glaciar: { nombre: 'Sierpe de Cristal (jefe)', tipo: 'neutro', pv: 22000, vel: 0.05, dps: 110, armadura: 0.25, jefe: true, alcance: 4,
+      sumerge: { primera: 8, cada: 18, duracion: 3 }, invoca: ['escarchin', 'cristalino', 'escarchin'], cadaInvoca: 11,
+      texto: 'Se sumerge bajo el hielo (no recibe daño) y sale por otro carril. Escupe cristales y llama a Escarchines y Cristalinos.' },
+    // Mundo 10 (provisional)
+    [I10.alienA]: { nombre: 'Selenita', tipo: 'neutro', pv: 300, vel: 0.36, dps: 18, saltos: 1, saltaCualquiera: true, saltoMinCol: 1, saltosClima: { clima: 'baja_gravedad', extra: 1 },   // arte final (mundo10)
+      texto: 'Con la gravedad de la Luna da saltos enormes: al llegar al primer Monster de su fila, lo salta (con Baja gravedad, salta 2).' },
+    [I10.alienB]: { nombre: 'Meteorín', tipo: 'neutro', pv: 560, vel: 0.18, dps: 16, armadura: 0.4, charcoMuerte: { duracion: 6, factor: 0.6, radio: 0, estilo: 'crater' },
+      texto: 'Roca espacial blindada (−40 % de daño, salvo «Polvo de luna»). Al caer deja un cráter: el Monster de esa casilla ataca un 40 % más lento durante 6 s.' },
+    [I10.jefe]: { nombre: 'Rey Cráter (jefe)', tipo: 'neutro', pv: 28000, vel: 0.05, dps: 120, armadura: 0.4, jefe: true, filasOcupa: 1,   /* Camachin: «tierra, blindado»; los aliens son neutros desde la 0.5 */
+      meteoritos: { primera: 6, cada: 12, n: 3, aviso: 1.5, danio: 300, crater: 5, factor: 0.6, anim: 'meteoritos' },
+      gravedad: { primera: 10, cada: 18, duracion: 2, filas: 1, anim: 'pisoton' }, invoca: [I10.alienA, I10.alienB, I10.alienA], cadaInvoca: 9,
+      texto: 'Rey de roca lunar, blindado. Cada 12 s lanza 3 meteoritos (avisados) sobre tus Monster y deja cráteres; cada 18 s da un pisotón y los Monster de su fila flotan 2 s sin atacar.' },
+    // Mundo 11 (arte final de Camachin, mundo11/LEEME; el Nanodrón es el de mundo10)
+    [I11.alienA]: { nombre: 'Soldado Nodriza', tipo: 'neutro', pv: 420, vel: 0.24, dps: 22, escudo: 500, escudoRegen: { tras: 4, porSegundo: 60 }, teletransporte: { primera: 5, cada: 9, avance: 1.2 },
+      texto: 'Soldado de la nave con escudo de energía. Cada pocos segundos se teletransporta un poco hacia delante (nunca atraviesa a un Monster).' },
+    [I11.alienB]: { nombre: 'Nanodrón', tipo: 'neutro', pv: 200, vel: 0.26, dps: 8, vuela: true, curaAliens: { cada: 5, pct: 0.15, radio: 1, filas: 1, anim: 'reparar' },   // arte final (mundo10)
+      texto: 'Dron que vuela (solo le dan los que atacan al aire). Cada 5 s repara a los aliens de las casillas vecinas (+15 % de su vida).' },
+    [I11.jefe]: { nombre: 'Emperador Nodriza (jefe final)', tipo: 'neutro', pv: 52000, vel: 0.04, dps: 140, armadura: 0.3, jefe: true, filasOcupa: 2, final: true,
+      laser: { primera: 7, cada: 9, aviso: 1.8, danio: 420 }, fases: { umbrales: [0.66, 0.33], escudo: 6, invoca: [I11.alienA, I11.alienB, 'escarchin', I10.alienA] },
+      invoca: [I11.alienA, I11.alienB, I10.alienB], cadaInvoca: 10, animInvoca: 'invocar',
+      texto: 'El jefe final. Barre un carril entero con su láser (avisado antes) y, al perder un tercio y dos tercios de vida, levanta un escudo y llama a su escolta.' },
+    // Monster infinito: más jefes en la rotación (provisionales)
+    [IINF.coloso]: { nombre: 'Coloso Nodriza (jefe)', tipo: 'neutro',   /* Camachin: «eléctrico» (casco de acero); los aliens son neutros desde la 0.5 */ pv: 21000, vel: 0.05, dps: 80, armadura: 0.15, jefe: true, filasOcupa: 4,
+      invoca: ['platillin', 'volador', 'platillin'], invocaGrupo: 3, cadaInvoca: 12, animInvoca: 'invocar',   // arte final de Camachin (jefes-infinito/coloso_nodriza): invocar f4 = mini-ovnis
+      tractor: { primera: 9, cada: 15, duracion: 3, anim: 'rayo' },                                         // rayo f2 = rayo tractor 3 s
+      texto: 'La nave madre gigante. Cada 12 s suelta 3 mini-ovnis y cada 15 s su rayo tractor levanta 3 s a la defensa más cercana de su carril (no dispara mientras tanto).' },
+    [IINF.devorador]: { nombre: 'Devorador de Mundos (jefe)', tipo: 'neutro',   /* Camachin: «tierra»; los aliens son neutros desde la 0.5 */ pv: 17500, vel: 0.05, dps: 75, armadura: 0.15, jefe: true, filasOcupa: 4,
+      devora: { primera: 6, cada: 14, alcance: 2, danio: 900, cura: 0.04, casilla: 12, anim: 'morder' },   // morder f2 = se come la casilla de delante
+      sumerge: { primera: 10, cada: 14, duracion: 3 },                                                       // sumergirse f7 → otro carril → emerger f7
+      texto: 'Gusano colosal: muerde la defensa de delante (900 de daño) y se come la casilla (12 s sin poder poner Monster). Luego se sumerge (no recibe daño) y sale por otro carril.' }
+  });
+  // ---------- Climas nuevos ----------
+  Object.assign(C.CLIMAS, {
+    ventisca: { nombre: 'Ventisca', icono: 'clima_ventisca', color: '#DDF2FF', resumen: 'Viento y nieve: los aliens van más lentos y no se ve bien el fondo del campo. El agua pega más y el fuego menos.',
+      efectos: { velAliens: 0.85, vision: 6.0, danioTipo: { agua: 1.2, fuego: 0.8 } }, visual: { ventisca: true, oscuro: 0.06 },
+      textoVision: 'La ventisca tapa las últimas 3 columnas: los Monster a distancia y de área no ven a los aliens que hay allí, salvo a los que atacan.' },
+    hielo: { nombre: 'Hielo', icono: 'clima_hielo', color: '#8FE3FF', resumen: 'Suelo helado: los aliens resbalan y van más rápido, el fuego pega más y de vez en cuando se congela una casilla.',
+      efectos: { velAliens: 1.1, danioTipo: { fuego: 1.25 }, congela: { primera: 12, cada: 12, aviso: 1.5, duracion: 3, inmunes: ['fuego'] } }, visual: { hielo: true, oscuro: 0.04 },
+      textoCongela: k => 'Cada ' + k.cada + ' s se congela una de tus defensas (se avisa ' + String(k.aviso).replace('.', ',') + ' s antes): no ataca durante ' + k.duracion + ' s. Los Monster de fuego no se congelan.' },
+    baja_gravedad: { nombre: 'Baja gravedad', icono: 'clima_baja_gravedad', color: '#C9B8FF', resumen: 'Casi no hay gravedad: los aliens avanzan a saltitos más rápidos, la Selenita salta 2 Monster y lo eléctrico pega más.',
+      efectos: { velAliens: 1.1, danioTipo: { electrico: 1.15 } }, visual: { polvo: true, oscuro: 0.18 } },
+    meteoritos: { nombre: 'Lluvia de meteoritos', icono: 'clima_meteoritos', color: '#FFB46A', resumen: 'Caen meteoritos (se avisan antes). Los Monster de tierra no reciben daño y cargan su habilidad.',
+      efectos: { rayos: { primera: 11, cada: 9, aviso: 1.8, danioAlien: 170, danioMonster: 110, inmunes: ['tierra'], cargaInmune: 25, alAlien: 0.45 } },
+      visual: { oscuro: 0.22, meteoros: true, meteoroLuna: true },
+      textoRayos: r => 'Cae un meteorito cada ' + r.cada + ' s (se marca la casilla ' + String(r.aviso).replace('.', ',') + ' s antes): ' + r.danioAlien + ' de daño a los aliens y ' + r.danioMonster + ' a tus Monster. Los Monster de tierra no reciben daño y cargan su habilidad.' },
+    alarma_roja: { nombre: 'Alarma roja', icono: 'clima_alarma_roja', color: '#FF5A5A', resumen: 'La nave dispara sus torretas láser (se avisan antes). Los eléctricos pegan más y no reciben daño.',
+      efectos: { danioTipo: { electrico: 1.2 }, rayos: { primera: 10, cada: 8, aviso: 1.6, danioAlien: 160, danioMonster: 110, inmunes: ['electrico'], cargaInmune: 25, alAlien: 0.4 } },
+      visual: { alarma: true, oscuro: 0.16 },
+      textoRayos: r => 'Una torreta dispara cada ' + r.cada + ' s (se marca la casilla ' + String(r.aviso).replace('.', ',') + ' s antes): ' + r.danioAlien + ' de daño a los aliens y ' + r.danioMonster + ' a tus Monster. Los eléctricos no reciben daño y cargan su habilidad.' }
+  });
+  { const t0 = C.textosClima; C.textosClima = id => { const l = t0(id), k = C.CLIMAS[id], cg = k && k.efectos && k.efectos.congela; if (cg) l.push(k.textoCongela ? k.textoCongela(cg) : 'A veces se congela una casilla.'); return l; }; }
+  // ---------- Mundos ----------
+  C.MUNDOS.push(
+    { id: 9, nombre: 'Mundo 9 · Glaciar Prisma', corto: 'Glaciar Prisma', clave: 'glaciar', fondo: 'fondo_mundo_glaciar' },
+    { id: 10, nombre: 'Mundo 10 · La Luna', corto: 'La Luna', clave: 'luna', fondo: 'fondo_mundo_luna' },
+    { id: 11, nombre: 'Mundo 11 · La Nave nodriza', corto: 'La Nave nodriza', clave: 'nave_nodriza', fondo: 'fondo_mundo_nave_nodriza', final: true }
+  );
+  C.MUNDOS_PROXIMAMENTE = C.MUNDOS_PROXIMAMENTE.filter(m => !['glaciar', 'luna', 'nave_nodriza'].includes(m.clave));
+  const S = I10.alienA, MT = I10.alienB, SO = I11.alienA, NA = I11.alienB;
+  C.NIVELES.push(
+    // Mundo 9 · Glaciar Prisma (81–90)
+    { id: 81, mundo: 9, nombre: 'Aldea nevada', energia: 830, dinero: { primera: 6100, repetir: 1120 }, oleadas: [o(18, { grunon: 4, escarchin: 2 }, 3), o(54, { escarchin: 3, escudero: 2, platillin: 2 }, 2.6), o(100, { escarchin: 4, chatarrin: 2, grunon: 4 }, 2.2), o(146, { escarchin: 5, cristalino: 1, escudero: 3, platillin: 3 }, 1.6)] },
+    { id: 82, mundo: 9, nombre: 'Tejados blancos', clima: 'ventisca', energia: 835, dinero: { primera: 6150, repetir: 1130 }, oleadas: [o(16, { escarchin: 3, grunon: 3 }, 2.8), o(52, { cristalino: 2, escarchin: 2, medico_gris: 1 }, 2.6), o(98, { escarchin: 3, dron_vigia: 2, alien_casco: 2 }, 2.2), o(146, { escarchin: 5, cristalino: 2, grunon: 5 }, 1.5)] },
+    { id: 83, mundo: 9, nombre: 'El río helado', energia: 845, dinero: { primera: 6200, repetir: 1140 }, oleadas: [o(16, { cristalino: 2, grunon: 4 }, 3), o(52, { escarchin: 3, setoxico: 1, platillin: 2 }, 2.6), unica(96, { escarchin: 4, rapido: 3 }, '¡Avalancha por un carril!'), o(128, { cristalino: 3, chatarrin: 2, escudero: 2 }, 2.1), o(172, { escarchin: 5, cristalino: 3, grunon: 6 }, 1.5)] },
+    { id: 84, mundo: 9, nombre: 'Campo de cristales', clima: 'hielo', energia: 855, dinero: { primera: 6250, repetir: 1150 }, oleadas: [o(16, { escarchin: 3, grunon: 3 }, 3), o(52, { cristalino: 2, escarchin: 3, mosquiton: 2 }, 2.6), o(98, { cristalino: 3, fumarolo: 1, alien_bomba: 2 }, 2.2), o(146, { escarchin: 5, cristalino: 3, chatarrin: 2, platillin: 3 }, 1.5)] },
+    { id: 85, mundo: 9, nombre: 'Lago helado', clima: 'hielo', energia: 865, dinero: { primera: 6300, repetir: 1160 }, oleadas: [o(16, { escarchin: 4, platillin: 2 }, 2.8), o(52, { cristalino: 3, setoxico: 1, escarchin: 2 }, 2.4), o(100, { dron_vigia: 2, medico_gris: 2, alien_casco: 3 }, 2.1), o(148, { escarchin: 5, cristalino: 3, chatarrin: 2, escudero: 3 }, 1.5)] },
+    { id: 86, mundo: 9, nombre: 'Orilla del lago', clima: 'ventisca', energia: 870, dinero: { primera: 6350, repetir: 1170 }, oleadas: [o(16, { cristalino: 3, grunon: 3 }, 2.8), o(52, { escarchin: 3, chupon: 2, medico_gris: 1 }, 2.5), unica(98, { cristalino: 3, escudero: 2 }, '¡Muro de hielo por un carril!'), o(128, { escarchin: 5, fumarolo: 1, platillin: 3 }, 2.1), o(172, { cristalino: 4, escarchin: 4, grunon: 6 }, 1.4)] },
+    { id: 87, mundo: 9, nombre: 'Cuevas de hielo', energia: 880, dinero: { primera: 6400, repetir: 1180 }, oleadas: [o(16, { escarchin: 4, mosquiton: 2 }, 2.6), o(52, { cristalino: 3, chatarrin: 2, setoxico: 1 }, 2.4), o(100, { medico_gris: 2, alien_casco: 3, alien_bomba: 2, escarchin: 3 }, 2.1), o(148, { escarchin: 6, cristalino: 3, dron_vigia: 2, grunon: 5 }, 1.4)] },
+    { id: 88, mundo: 9, nombre: 'Galería de espejos', clima: 'hielo', energia: 885, dinero: { primera: 6450, repetir: 1190 }, oleadas: [o(16, { grunon: 5, escarchin: 3 }, 2.6), o(52, { cristalino: 4, dron_vigia: 1, chupon: 2 }, 2.4), unica(98, { alien_saltacarril: 3, rapido: 4 }, '¡Estampida sobre el hielo!'), o(128, { escudero: 4, escarchin: 4, enjambre: 3 }, 2), o(176, { escarchin: 6, cristalino: 4, chatarrin: 2, grunon: 6 }, 1.3)] },
+    { id: 89, mundo: 9, nombre: 'Acantilados', clima: 'ventisca', energia: 895, dinero: { primera: 6500, repetir: 1200 }, oleadas: [o(16, { escarchin: 5, cristalino: 1 }, 2.4), o(52, { fumarolo: 2, escarchin: 3, chupon: 2 }, 2.3), o(100, { cristalino: 4, medico_gris: 2, alien_casco: 3 }, 2), o(150, { escarchin: 6, cristalino: 4, dron_vigia: 2, escudero: 4 }, 1.3)] },
+    { id: 90, mundo: 9, nombre: 'La Sierpe de Cristal', clima: 'ventisca', jefe: true, energia: 910, dinero: { primera: 7000, repetir: 1250 }, oleadas: [o(18, { escarchin: 4, cristalino: 2 }, 3), o(55, { escarchin: 3, chatarrin: 2, platillin: 2 }, 2.6), o(110, { jefe_glaciar: 1 }, 1, { fila: 2 }), o(126, { escarchin: 4, cristalino: 2, medico_gris: 2 }, 2.2)] },
+    // Mundo 10 · La Luna (91–100)
+    { id: 91, mundo: 10, nombre: 'Mar de la Tranquilidad', energia: 920, dinero: { primera: 7100, repetir: 1280 }, oleadas: [o(18, A9('grunon', 4, S, 2), 3), o(54, A9(S, 3, 'escudero', 2, 'platillin', 2), 2.6), o(100, A9(S, 3, MT, 1, 'escarchin', 2, 'grunon', 3), 2.2), o(146, A9(S, 4, MT, 2, 'escudero', 3, 'platillin', 3), 1.6)] },
+    { id: 92, mundo: 10, nombre: 'Cráteres grises', clima: 'baja_gravedad', energia: 925, dinero: { primera: 7150, repetir: 1290 }, oleadas: [o(16, A9(S, 3, 'grunon', 3), 2.8), o(52, A9(MT, 2, S, 2, 'medico_gris', 1), 2.6), o(98, A9(S, 3, 'dron_vigia', 2, 'alien_casco', 2), 2.2), o(146, A9(S, 5, MT, 2, 'grunon', 5), 1.5)] },
+    { id: 93, mundo: 10, nombre: 'Base abandonada', energia: 935, dinero: { primera: 7200, repetir: 1300 }, oleadas: [o(16, A9(MT, 2, 'grunon', 4), 3), o(52, A9(S, 3, 'cristalino', 1, 'platillin', 2), 2.6), unica(96, A9(S, 5), '¡Saltos lunares por un carril!'), o(128, A9(MT, 3, 'chatarrin', 2, 'escudero', 2), 2.1), o(172, A9(S, 5, MT, 3, 'grunon', 6), 1.5)] },
+    { id: 94, mundo: 10, nombre: 'Lluvia de estrellas', clima: 'meteoritos', energia: 945, dinero: { primera: 7250, repetir: 1310 }, oleadas: [o(16, A9(S, 3, 'grunon', 3), 3), o(52, A9(MT, 2, S, 3, 'mosquiton', 2), 2.6), o(98, A9(MT, 3, 'fumarolo', 1, 'alien_bomba', 2), 2.2), o(146, A9(S, 5, MT, 3, 'escarchin', 2, 'platillin', 3), 1.5)] },
+    { id: 95, mundo: 10, nombre: 'Cara oculta', clima: 'baja_gravedad', energia: 955, dinero: { primera: 7300, repetir: 1320 }, oleadas: [o(16, A9(S, 4, 'platillin', 2), 2.8), o(52, A9(MT, 3, 'setoxico', 1, S, 2), 2.4), o(100, A9('dron_vigia', 2, 'medico_gris', 2, 'alien_casco', 3), 2.1), o(148, A9(S, 5, MT, 3, 'cristalino', 2, 'escudero', 3), 1.5)] },
+    { id: 96, mundo: 10, nombre: 'Valle de polvo', clima: 'meteoritos', energia: 960, dinero: { primera: 7350, repetir: 1330 }, oleadas: [o(16, A9(MT, 3, 'grunon', 3), 2.8), o(52, A9(S, 3, 'chupon', 2, 'medico_gris', 1), 2.5), unica(98, A9(MT, 3, 'escudero', 2), '¡Rocas por un carril!'), o(128, A9(S, 5, 'fumarolo', 1, 'platillin', 3), 2.1), o(172, A9(MT, 4, S, 4, 'grunon', 6), 1.4)] },
+    { id: 97, mundo: 10, nombre: 'Montes lunares', energia: 970, dinero: { primera: 7400, repetir: 1340 }, oleadas: [o(16, A9(S, 4, 'mosquiton', 2), 2.6), o(52, A9(MT, 3, 'chatarrin', 2, 'setoxico', 1), 2.4), o(100, A9('medico_gris', 2, 'alien_casco', 3, 'alien_bomba', 2, S, 3), 2.1), o(148, A9(S, 6, MT, 3, 'dron_vigia', 2, 'grunon', 5), 1.4)] },
+    { id: 98, mundo: 10, nombre: 'Antena rota', clima: 'baja_gravedad', energia: 975, dinero: { primera: 7450, repetir: 1350 }, oleadas: [o(16, A9('grunon', 5, S, 3), 2.6), o(52, A9(MT, 4, 'dron_vigia', 1, 'chupon', 2), 2.4), unica(98, A9('alien_saltacarril', 3, S, 4), '¡Estampida lunar!'), o(128, A9('escudero', 4, S, 4, 'enjambre', 3), 2), o(176, A9(S, 6, MT, 4, 'cristalino', 2, 'grunon', 6), 1.3)] },
+    { id: 99, mundo: 10, nombre: 'Borde del cráter', clima: 'meteoritos', energia: 985, dinero: { primera: 7500, repetir: 1360 }, oleadas: [o(16, A9(S, 5, MT, 1), 2.4), o(52, A9('fumarolo', 2, S, 3, 'chupon', 2), 2.3), o(100, A9(MT, 4, 'medico_gris', 2, 'alien_casco', 3), 2), o(150, A9(S, 6, MT, 4, 'dron_vigia', 2, 'escudero', 4), 1.3)] },
+    { id: 100, mundo: 10, nombre: 'La Reina Lunar', clima: 'baja_gravedad', jefe: true, energia: 1000, dinero: { primera: 8000, repetir: 1400 }, oleadas: [o(18, A9(S, 4, MT, 2), 3), o(55, A9(S, 3, 'escarchin', 2, 'platillin', 2), 2.6), o(110, A9(I10.jefe, 1), 1, { fila: 2 }), o(126, A9(S, 4, MT, 2, 'medico_gris', 2), 2.2)] },
+    // Mundo 11 · La Nave nodriza (101–110) · FINAL
+    { id: 101, mundo: 11, nombre: 'Muelle de carga', energia: 1010, dinero: { primera: 8100, repetir: 1420 }, oleadas: [o(18, A9('grunon', 4, SO, 2), 3), o(54, A9(SO, 3, NA, 1, 'platillin', 2), 2.6), o(100, A9(SO, 3, S, 2, 'grunon', 4), 2.2), o(146, A9(SO, 4, NA, 2, MT, 2, 'platillin', 3), 1.6)] },
+    { id: 102, mundo: 11, nombre: 'Pasillos rojos', clima: 'alarma_roja', energia: 1015, dinero: { primera: 8150, repetir: 1430 }, oleadas: [o(16, A9(SO, 3, 'grunon', 3), 2.8), o(52, A9(NA, 2, SO, 2, 'escarchin', 2), 2.6), o(98, A9(SO, 3, 'dron_vigia', 2, 'alien_casco', 2), 2.2), o(146, A9(SO, 5, NA, 2, S, 3, 'grunon', 4), 1.5)] },
+    { id: 103, mundo: 11, nombre: 'Sala de máquinas', clima: 'apagon', energia: 1025, dinero: { primera: 8200, repetir: 1440 }, oleadas: [o(16, A9(NA, 2, 'grunon', 4), 3), o(52, A9(SO, 3, 'cristalino', 1, 'platillin', 2), 2.6), unica(96, A9(SO, 4, 'rapido', 3), '¡Asalto por un pasillo!'), o(128, A9(MT, 3, 'chatarrin', 2, SO, 2), 2.1), o(172, A9(SO, 5, NA, 2, S, 3, 'grunon', 5), 1.5)] },
+    { id: 104, mundo: 11, nombre: 'Hangar de platillos', energia: 1035, dinero: { primera: 8250, repetir: 1450 }, oleadas: [o(16, A9(SO, 3, 'platillin', 3), 3), o(52, A9(NA, 2, S, 3, 'mosquiton', 2), 2.6), o(98, A9(SO, 3, 'fumarolo', 1, 'alien_bomba', 2), 2.2), o(146, A9(SO, 5, NA, 2, MT, 3, 'platillin', 3), 1.5)] },
+    { id: 105, mundo: 11, nombre: 'Laboratorio', clima: 'alarma_roja', energia: 1045, dinero: { primera: 8300, repetir: 1460 }, oleadas: [o(16, A9(SO, 4, 'platillin', 2), 2.8), o(52, A9(NA, 2, 'setoxico', 1, 'escarchin', 3), 2.4), o(100, A9('dron_vigia', 2, 'medico_gris', 2, SO, 3), 2.1), o(148, A9(SO, 5, NA, 2, 'cristalino', 2, MT, 3), 1.5)] },
+    { id: 106, mundo: 11, nombre: 'Celdas de prisioneros', clima: 'apagon', energia: 1050, dinero: { primera: 8350, repetir: 1470 }, oleadas: [o(16, A9(SO, 3, 'grunon', 3), 2.8), o(52, A9(S, 3, 'chupon', 2, NA, 1), 2.5), unica(98, A9(SO, 3, 'escudero', 2), '¡Escuadrón por un pasillo!'), o(128, A9(SO, 4, 'fumarolo', 1, 'platillin', 3), 2.1), o(172, A9(SO, 5, MT, 3, S, 3, 'grunon', 5), 1.4)] },
+    { id: 107, mundo: 11, nombre: 'Reactor', clima: 'alarma_roja', energia: 1060, dinero: { primera: 8400, repetir: 1480 }, oleadas: [o(16, A9(SO, 4, 'mosquiton', 2), 2.6), o(52, A9(NA, 2, 'chatarrin', 2, MT, 2), 2.4), o(100, A9('medico_gris', 1, 'alien_casco', 3, 'alien_bomba', 2, SO, 3), 2.1), o(148, A9(SO, 6, NA, 2, 'dron_vigia', 2, S, 4), 1.4)] },
+    { id: 108, mundo: 11, nombre: 'Puente de mando', clima: 'apagon', energia: 1065, dinero: { primera: 8450, repetir: 1490 }, oleadas: [o(16, A9('grunon', 5, SO, 3), 2.6), o(52, A9(SO, 3, 'dron_vigia', 1, 'chupon', 2), 2.4), unica(98, A9('alien_saltacarril', 3, S, 4), '¡Abordaje!'), o(128, A9('escudero', 3, SO, 4, 'enjambre', 3), 2), o(176, A9(SO, 6, NA, 2, 'cristalino', 2, MT, 4), 1.3)] },
+    { id: 109, mundo: 11, nombre: 'Antesala del trono', clima: 'alarma_roja', energia: 1075, dinero: { primera: 8500, repetir: 1500 }, oleadas: [o(16, A9(SO, 5, NA, 1), 2.4), o(52, A9('fumarolo', 2, SO, 3, 'chupon', 2), 2.3), o(100, A9(MT, 3, 'medico_gris', 1, 'alien_casco', 3, NA, 1), 2), o(150, A9(SO, 6, S, 4, 'dron_vigia', 2, 'escarchin', 3), 1.3)] },
+    { id: 110, mundo: 11, nombre: 'El Emperador Nodriza', clima: 'alarma_roja', jefe: true, final: true, energia: 1100, dinero: { primera: 10000, repetir: 1600 }, oleadas: [o(18, A9(SO, 4, NA, 1), 3), o(55, A9(SO, 3, S, 2, 'platillin', 2), 2.6), o(110, A9(I11.jefe, 1), 1, { fila: 2 }), o(126, A9(SO, 4, MT, 2, NA, 1), 2.2)] }
+  );
+  // Fuerza: sigue la curva del Mundo 8 (2,70 → 3,15)
+  // Equilibrio 0.9 (bot humano, tests/equilibrio-09.cjs): Normal ≈ 65–75 % y Difícil ≈ 10–40 % por mundo, como el Mundo 8
+  const BASE09 = { 9: 3.2, 10: 3.35, 11: 3.45 }, PASO09 = { 9: 0.05, 10: 0.04, 11: 0.04 };
+  C.NIVELES.forEach(n => { if (n.id > 80 && n.id <= 110) { const k = (n.id - 1) % 10; n.fuerza = +((BASE09[n.mundo] + PASO09[n.mundo] * k) * (k === 4 ? 0.85 : 1)).toFixed(2);
+    n.fuerzaDificil = +(n.fuerza * ({ 9: 0.95, 10: 0.85, 11: 0.75 })[n.mundo]).toFixed(2);   // Difícil algo más suave en la Luna y la Nave (logica/batalla.js lo usa solo en Difícil)
+    if (k === 9) { n.fuerzaAlien = Object.assign({}, n.fuerzaAlien); n.oleadas.forEach(o => { for (const a in o.aliens) if ((C.ALIENS[a] || {}).jefe) n.fuerzaAlien[a] = 0.65; }); } } });
+  C.ID_NIVEL_FINAL = 110;
+  C.HABILIDADES_GLOBALES.ventisca_global = { nombre: 'Ventisca helada', mundo: 9, desbloqueo: { nivel: 90 }, enfriamiento: 70, primera: 15, efecto: 'lento_tres', factor: 0.5, duracion: 5,
+    texto: 'Una ventisca frena a la mitad a todos los aliens de los 3 carriles más peligrosos durante 5 s.' };
+  C.LOGROS = C.LOGROS.concat([
+    { id: 'mundo9', nombre: 'Rompehielos', meta: 1, evento: 'mundo9', tipo: 'logro', premio: { sobre: 'legendario', xp: 700 }, texto: 'Supera el mundo 9.' },
+    { id: 'jefe3_90', nombre: 'Cristal hecho añicos', meta: 1, evento: 'jefe3_90', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota a la Sierpe de Cristal (nivel 90) con 3 estrellas.' },
+    { id: 'mundo10', nombre: 'Pisada lunar', meta: 1, evento: 'mundo10', tipo: 'logro', premio: { sobre: 'legendario', xp: 750 }, texto: 'Supera el mundo 10.' },
+    { id: 'jefe3_100', nombre: 'Eclipse total', meta: 1, evento: 'jefe3_100', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota a la Reina Lunar (nivel 100) con 3 estrellas.' },
+    { id: 'mundo11', nombre: '¡Planeta salvado!', meta: 1, evento: 'mundo11', tipo: 'logro', premio: { sobre: 'legendario', xp: 1000, nucleos: 50 }, texto: 'Derrota al Emperador Nodriza y termina el juego.' },
+    { id: 'jefe3_110', nombre: 'Emperador destronado', meta: 1, evento: 'jefe3_110', tipo: 'logro', premio: { sobre: 'legendario' }, texto: 'Derrota al Emperador Nodriza (nivel 110) con 3 estrellas.' }
+  ]);
+  // Créditos de la pantalla final
+  C.CREDITOS = [
+    { titulo: 'Monster vs Aliens', lineas: ['Un juego de KK Digital Studio'] },
+    { titulo: 'Idea y dirección', lineas: ['José Carlos Pérez Martínez (Kahkah)'] },
+    { titulo: 'Programación', lineas: ['Programator'] },
+    { titulo: 'Arte y animación', lineas: ['Camachin'] },
+    { titulo: 'Coordinación', lineas: ['Peaky'] },
+    { titulo: 'Probadoras de honor', lineas: ['Anabel', 'Peaky (la perrita)'] },
+    { titulo: 'Música y sonido', lineas: ['Battle Theme A · cynicmusic (OpenGameArt, CC0)', 'Interface Sounds y Short music jingles · Kenney (CC0)'] },
+    { titulo: 'Tecnología', lineas: ['Phaser 3 · Capacitor 7', 'Fuentes Titan One y Fredoka (OFL)'] },
+    { titulo: '¡Gracias por jugar!', lineas: ['Los Monster han salvado el planeta. Puedes seguir jugando todos los mundos, la torre y los modos.'] }
+  ];
+  // Monster infinito: 4 jefes en rotación (uno por semana)
+  C.JEFES_EVENTO_INFINITO = ['jefe_reina_enjambre', 'jefe_titan_tormenta', IINF.coloso, IINF.devorador];
+  // Arte final de Camachin ya importado (arte-09.js): deja de usar el arte prestado
+  if (g.MVA_ARTE09 && g.MVA_ARTE09.aliensCamachin) for (const c of g.MVA_ARTE09.aliensCamachin) if (C.ALIENS[c]) { delete C.ALIENS[c].arte; delete C.ALIENS[c].tinte; delete C.ALIENS[c].filtro; delete C.ALIENS[c].provisional; }
+
   g.MVA_CONFIG = C;
   if (typeof module !== 'undefined' && module.exports) module.exports = C;
 })(typeof window !== 'undefined' ? window : globalThis);

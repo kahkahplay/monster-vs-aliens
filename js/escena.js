@@ -37,7 +37,7 @@
     // 0.5.1: también el arte de los objetos que colocan un Monster (Muro de emergencia → Peñascol)
     const MONSTER_ARTE = B.mazo.concat((B.estadoGlobales ? B.estadoGlobales() : []).map(x => ((CF.HABILIDADES_GLOBALES || {})[x.id] || {}).arte).filter(Boolean));
     const necesarias = Object.keys(AN).filter(k => carpeta(k) && (!k.startsWith('monster_') || MONSTER_ARTE.some(id => k.startsWith('monster_' + id + '_')))
-      && (!k.startsWith('alien_') || !bases || bases.some(b => k.startsWith(b + '_') && /^(andar|reposo|ataque|golpe|muerte|sombra|salto|explosion|rearmarse|marcar|escudo|lanzar)$/.test(k.slice(b.length + 1)))));
+      && (!k.startsWith('alien_') || !bases || bases.some(b => k.startsWith(b + '_') && /^(andar|reposo|ataque|golpe|muerte|sombra|salto|explosion|rearmarse|marcar|escudo|lanzar|congelar|reflejar|sumergirse|emerger|invocar|rayo|morder|reparar|meteoritos|pisoton|teletransporte|laser)$/.test(k.slice(b.length + 1)))));
     // 0.7 · efectos de casilla de Camachin (atlas @1x, 12 fps); los «_BUCLE» se repiten mientras dura el efecto
     const EFECTOS_07 = ['efecto_casilla_llamas', 'efecto_charco_toxico', 'efecto_claro_luz', 'efecto_cortina_humo', 'efecto_lenguetazo', 'efecto_muro_obsidiana', 'efecto_muro_obsidiana_aparecer', 'efecto_muro_obsidiana_romper'];
     const BUCLE_07 = ['efecto_casilla_llamas', 'efecto_charco_toxico', 'efecto_claro_luz', 'efecto_cortina_humo', 'efecto_muro_obsidiana'];
@@ -48,6 +48,9 @@
     // 0.8 · evento Monster infinito: el jefe de la semana (Titán Tormenta) invoca climas en mitad de la batalla → se precarga su arte
     const JEFE_EV = B.nivel && B.nivel.jefeEvento ? (CF.ALIENS[B.nivel.jefeEvento] || {}) : {}, CLIMAS_TITAN = (JEFE_EV.titan && JEFE_EV.titan.climas) || [];
     const A08 = g.MVA_ARTE08 || { efectos: {}, proyectiles: [] }, EFECTOS_08 = ['efecto_marca_dron', 'efecto_apagon_chispa'];
+    // 0.9 · efectos de Camachin del Mundo 9 (hielo y ventisca): atlas (con JSON) e imágenes sueltas
+    const A09 = g.MVA_ARTE09 || { efectos: {}, proyectiles: [] }, EF09 = A09.efectos || {}, EFECTOS_09 = Object.keys(EF09).filter(k => !EF09[k].imagen), IMAGENES_09 = Object.keys(EF09).filter(k => EF09[k].imagen);
+    const AT09 = new Map();   // Monster aturdidos (hielo / sin gravedad): uid → objetos visuales
     const escala = () => 1 / res;   // 1 dp = 1 px del mundo (1920×1080); la casilla mide 150×130
     const UI = g.MVA_UI || { layouts: {}, nueve: {} }, HUDL = {}; for (const e of ((UI.layouts.hud || {}).elementos || [])) HUDL[e.id] = e;
     const uiRes = pantallaGrande ? 2 : 1, uiSuf = uiRes === 2 ? '@2x' : '';
@@ -90,7 +93,10 @@
         }
         for (const id of CLIMAS_TITAN) if (CF.CLIMAS[id]) L.image('icono_clima_' + id, 'img/iconos/' + (CF.CLIMAS[id].icono || 'clima_' + id) + (uiSuf ? uiSuf : '') + '.png');   // 0.8
         for (const k of EFECTOS_08) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');   // 0.8 · Dron Vigía y apagón
-        for (const k of A08.proyectiles || []) L.image(k, 'img/proyectiles/' + k + '.png');   // 0.8 · coche del Mecha Chatarrero e imán de Tuerca
+        for (const k of A08.proyectiles || []) L.image(k, 'img/proyectiles/' + k + '.png');
+        for (const k of A09.proyectiles || []) if (!(A08.proyectiles || []).includes(k)) L.image(k, 'img/proyectiles/' + k + '.png');   // 0.9 · proyectil_lunar, proyectil_meteorito…
+        for (const k of EFECTOS_09) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');   // 0.9 · hielo
+        for (const k of IMAGENES_09) L.image(k, 'img/efectos/' + k + '.png');   // 0.9 · ventisca   // 0.8 · coche del Mecha Chatarrero e imán de Tuerca
         if (CLIMA) L.image('icono_clima', 'img/iconos/' + (CLIMA.icono || 'clima_' + B.clima) + (uiSuf ? uiSuf : '') + '.png');   // 0.6
         for (const k of EFECTOS_05) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');   // arte 0.5 (Camachin), solo @1x
         for (const k of EFECTOS_07) L.atlas(k, 'img/efectos/' + k + '.png', 'img/efectos/' + k + '.json');
@@ -113,6 +119,7 @@
         for (const t of Object.keys(CF.TIPOS)) if (this.textures.exists('efecto_' + t)) this.anims.create({ key: 'efecto_' + t, frames: this.anims.generateFrameNumbers('efecto_' + t), frameRate: A.fps, repeat: 0 });
         for (const k of EFECTOS_08) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().filter(f => f !== '__BASE').sort().map(frame => ({ key: k, frame })), frameRate: 12, repeat: (A08.efectos[k] || {}).bucle ? -1 : 0 });
         if (CLIMAS_TITAN.length) animsClima(this);
+        for (const k of EFECTOS_09) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().filter(f => f !== '__BASE').sort().map(frame => ({ key: k, frame })), frameRate: EF09[k].fps || 12, repeat: EF09[k].bucle ? -1 : 0 });
         for (const k of EFECTOS_07) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().filter(f => f !== '__BASE').sort().map(frame => ({ key: k, frame })), frameRate: 12, repeat: BUCLE_07.includes(k) ? -1 : 0 });
         for (const k of EFECTOS_05) if (this.textures.exists(k) && !this.anims.exists(k)) this.anims.create({ key: k, frames: this.textures.get(k).getFrameNames().sort().map(frame => ({ key: k, frame })), frameRate: (AN[k] && AN[k].fps) || 12, repeat: 0 });
         for (const k of ['ui_casilla_libre_anim', 'ui_carta_seleccionada_anim', 'icono_habilidad_cargada', 'ui_monster_seleccionado_aura']) {
@@ -166,7 +173,7 @@
         if (pausado || terminado) return;
         B.paso(Math.min(0.25, dtMs / 1000) * vel);
         for (const e of B.sacarEventos()) evento(this, e);
-        sincronizar(this);
+        sincronizar(this); estados09();
         if (CLIMA) pasoClima(this, Math.min(0.25, dtMs / 1000) * vel);
         if (B.humo && (B.humo.length || HUMOS.size)) pasoHumo(this);
         pintarHud();
@@ -290,6 +297,37 @@
       }
       if (V.meteoros) { CAPA.flash = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0xFF7A30, 0).setOrigin(0, 0).setDepth(895); }
       if (V.relampagos) { CAPA.flash = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0xFFFFFF, 0).setOrigin(0, 0).setDepth(895); CAPA.tFlash = 4 + Math.random() * 5; }
+      // 0.9 · ventisca (ráfagas y velo de Camachin que se desplazan + nieve), hielo (suelo helado), baja gravedad (polvo que flota) y alarma roja
+      if (V.ventisca || V.hielo) {
+        if (!s.textures.exists('kk_copo')) { const gr = s.make.graphics({ add: false }); gr.fillStyle(0xFFFFFF, 1).fillCircle(4, 4, 4); gr.generateTexture('kk_copo', 8, 8); gr.destroy(); }
+        const copo = hayArte(s, 'efecto_ventisca_copo') ? 'efecto_ventisca_copo' : 'kk_copo', vt = !!V.ventisca;
+        CAPA.nieve = s.add.particles(0, -40, copo, { x: { min: -W * 0.2, max: W * 1.4 }, lifespan: vt ? 2600 : 5200, speedY: vt ? { min: 220, max: 360 } : { min: 90, max: 160 }, speedX: vt ? { min: -520, max: -360 } : { min: -40, max: 10 },
+          scale: { min: 0.6, max: 1.4 }, alpha: { start: 0.9, end: 0.3 }, quantity: vt ? 3 : 1, frequency: vt ? 30 : 60 }).setDepth(880);
+        cosas.push(CAPA.nieve);
+      }
+      if (V.ventisca) {
+        const capas = [];
+        for (const [k, dep, al, v] of [['efecto_ventisca_velo', 878, 0.35, 40], ['efecto_ventisca_rafaga', 879, 0.55, 170]]) if (hayArte(s, k)) { const ts = s.add.tileSprite(-W * 0.1, Q.y - 40, W * 1.2, Q.alto * 5 + 80, k).setOrigin(0, 0).setDepth(dep).setAlpha(al); ts.vx = v; capas.push(ts); }
+        const mover = (t, dt) => { let vivo = false; for (const c of capas) if (c.scene) { vivo = true; c.tilePositionX += c.vx * dt / 1000; } if (!vivo) s.events.off('update', mover); };
+        if (capas.length) s.events.on('update', mover);
+        CAPA.ventisca = capas; cosas.push(...capas);
+      }
+      if (V.hielo) {
+        if (hayArte(s, 'efecto_hielo_suelo')) { for (let f = 0; f < CF.FILAS; f++) for (let c = 0; c < CF.COLUMNAS; c++) if ((f * 7 + c * 3) % 4 === 0) cosas.push(s.add.image(Q.x + (c + 0.5) * Q.ancho, Q.y + (f + 1) * Q.alto, 'efecto_hielo_suelo').setOrigin(0.5, 1).setDisplaySize(Q.ancho, Q.alto).setDepth(1.3).setAlpha(0.6)); }
+        else cosas.push(s.add.rectangle(Q.x, Q.y, Q.ancho * CF.COLUMNAS, Q.alto * CF.FILAS, 0xBFEFFF, 0.12).setOrigin(0, 0).setDepth(1.3));
+      }
+      if (V.polvo) {   // provisional (sin arte de Camachin): motas de polvo lunar que suben despacio
+        if (!s.textures.exists('kk_polvo')) { const gr = s.make.graphics({ add: false }); gr.fillStyle(0xE8E4FF, 1).fillCircle(3, 3, 3); gr.generateTexture('kk_polvo', 6, 6); gr.destroy(); }
+        CAPA.polvo = s.add.particles(0, Hh + 20, 'kk_polvo', { x: { min: 0, max: W }, lifespan: 7000, speedY: { min: -60, max: -25 }, speedX: { min: -15, max: 15 }, scale: { min: 0.6, max: 1.6 }, alpha: { start: 0.7, end: 0 }, quantity: 1, frequency: 120 }).setDepth(880);
+        cosas.push(CAPA.polvo);
+      }
+      if (V.alarma && s.textures.exists('efecto_alarma_luz')) {   // 0.9 · velo rojo de Camachin que parpadea (0 → 0,8 → 0 en 1 s)
+        CAPA.alarma = s.add.image(W / 2, Hh / 2, 'efecto_alarma_luz').setDisplaySize(W * 3, Hh * 3).setDepth(894).setAlpha(0); cosas.push(CAPA.alarma);
+        s.tweens.add({ targets: CAPA.alarma, alpha: 0.8, duration: 500, yoyo: true, repeat: -1 });
+      } else if (V.alarma) {   // sin arte: luz roja de alarma que late
+        CAPA.alarma = s.add.rectangle(-W, -Hh, W * 3, Hh * 3, 0xFF2030, 0).setOrigin(0, 0).setDepth(894); cosas.push(CAPA.alarma);
+        s.tweens.add({ targets: CAPA.alarma, fillAlpha: 0.14, duration: 750, yoyo: true, repeat: -1 });
+      }
       CAPA.todo = cosas; CAPA.marcas = new Map(); CAPA.visible = true;
       // Ficha del clima en el HUD (abajo a la derecha del campo): icono + nombre; al tocarla recuerda qué hace
       const yC = Q.y + Q.alto * 5 + 8, xC = P.ancho - 300;
@@ -372,6 +410,10 @@
       else if (e.tipo === 'fuego_fin') { const k = e.fila + '_' + e.col, o = FUEGOS.get(k); if (!o) return; FUEGOS.delete(k);
         if (e.apagado) { const v = s.add.circle(o[0].x, o[0].y - 40, 30, 0xDDEEFF, 0.6).setDepth(860); s.tweens.add({ targets: v, y: v.y - 60, alpha: 0, scale: 1.8, duration: 600, onComplete: () => v.destroy() }); }
         fuera(s, o, 250); }
+      else if (e.tipo === 'charco_toxico' && e.estilo === 'crater' && s.anims.exists('efecto_crater_casilla')) { const r = [];   // 0.9 · cráter lunar (Meteorín / Rey Cráter)
+        for (let c = Math.max(0, e.c0); c <= Math.min(CF.COLUMNAS - 1, e.c1); c++) { if (s.anims.exists('efecto_crater_aparecer')) { const ap = s.add.sprite(cx(c), suelo(e.fila), 'efecto_crater_aparecer').setOrigin(0.5, 1).setDepth(1.4).setDisplaySize(Q.ancho, Q.alto); ap.play('efecto_crater_aparecer'); ap.once('animationcomplete', () => ap.destroy()); }
+          const sp = s.add.sprite(cx(c), suelo(e.fila), 'efecto_crater_casilla').setOrigin(0.5, 1).setDepth(1.3).setDisplaySize(Q.ancho, Q.alto); sp.play({ key: 'efecto_crater_casilla', repeat: -1 }); r.push(sp); }
+        s.time.delayedCall(Math.max(0, (e.duracion || 6) * 1000 - 600), () => fuera(s, r, 600)); }
       else if (e.tipo === 'charco_toxico') { const c0 = Math.max(0, e.c0), c1 = Math.min(CF.COLUMNAS - 1, e.c1), r = [];
         if (hay07(s, 'efecto_charco_toxico')) for (let c = c0; c <= c1; c++) r.push(fx07(s, 'efecto_charco_toxico', cx(c), suelo(e.fila), 150, 130, 1.3));
         else r.push(s.add.ellipse((cx(c0) + cx(c1)) / 2, cy(e.fila) + Q.alto * 0.3, (c1 - c0 + 1) * Q.ancho * 0.95, Q.alto * 0.38, 0x8A3FB0, 0.45).setDepth(1.3));
@@ -396,6 +438,69 @@
     }
     // 0.8 · Reina Enjambre, Titán Tormenta, Chatarrín, Dron Vigía, Mecha Chatarrero e imán de Tuerca (arte de Camachin)
     const MARCAS = new Map();
+    // 0.9 · Escarchín y el Hielo (congelar), Cristalino (rebote), Sierpe (sumergirse), Reina Lunar (gravedad), Soldado (teletransporte), Emperador (láser y fases), Devorador
+    const EV09 = ['aturde', 'aturde_fin', 'congela_aviso', 'refleja', 'sumerge', 'sumergida', 'emerge_fila', 'gravedad', 'teletransporte', 'laser_aviso', 'laser', 'fase', 'devora', 'casilla_comida', 'casilla_libre', 'tractor', 'meteoro_aviso', 'meteoro', 'hab_escudo'];
+    // 0.9 · animación «escudo» en bucle mientras dure: Soldado Nodriza (escudo de energía) y Emperador Nodriza (fase con escudo)
+    function estados09() { for (const a of B.aliens) { const dA = CF.ALIENS[a.clase] || {}; if (!(a.escudoMax > 0) && !dA.fases) continue; const o = sprites.get(a.uid); if (!o || !o.sp || !o.sp.scene || !o.sp.scene.anims.exists(o.base + '_escudo')) continue;
+      const con = a.pv > 0 && ((a.escudoMax > 0 && a.escudo > 0) || (dA.fases && a.escudoFrontalT > 0)); if (!!o._esc09 === con) continue; o._esc09 = con;
+      if (con) { o._prevEst = o.estado; o.estado = 'escudo'; } else o.estado = o._prevEst && o._prevEst !== 'escudo' ? o._prevEst : 'andar'; if (!o.ocupado) volverABase(o); } }
+    function eventos09(s, e) {
+      const o = e.uid !== undefined ? sprites.get(e.uid) : null, cxC = c => Q.x + (c + 0.5) * Q.ancho, sueloF = f => Q.y + (f + 1) * Q.alto;
+      const rot = (x, y, txt, color) => { const t = s.add.text(x, y, txt, { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '26px', color, stroke: '#1A0A2A', strokeThickness: 6 }).setOrigin(0.5).setDepth(880); s.tweens.add({ targets: t, y: y - 40, alpha: 0, duration: 1000, onComplete: () => t.destroy() }); };
+      const fila = (f, color, al, ms) => { const r = s.add.rectangle(Q.x, Q.y + f * Q.alto, Q.ancho * CF.COLUMNAS, Q.alto, color, al).setOrigin(0, 0).setDepth(1.45); s.tweens.add({ targets: r, alpha: 0, duration: ms, onComplete: () => r.destroy() }); return r; };
+      if (e.anim && o) anim(o, e.anim);
+      if (e.tipo === 'aturde') { if (!o || !e.nuevo) return; const lista = [];
+        if (e.motivo === 'hielo') { const x = cxC(e.col), y = sueloF(e.fila);
+          if (s.anims.exists('efecto_hielo_congelar')) { const fx = s.add.sprite(x, y, 'efecto_hielo_congelar').setOrigin(0.5, 1).setDisplaySize(Q.ancho, Q.alto).setDepth(o.sp.depth + 1); fx.play('efecto_hielo_congelar');
+            fx.once('animationcomplete', () => { if (!fx.scene) return; if (s.anims.exists('efecto_hielo_casilla')) fx.play('efecto_hielo_casilla'); }); lista.push(fx); }
+          else lista.push(s.add.rectangle(x, y - Q.alto / 2, Q.ancho * 0.9, Q.alto * 0.9, 0x9BE8FF, 0.45).setDepth(o.sp.depth + 1));
+          o.sp.setTint(0x9BD7FF); rot(x, y - 150, '¡Congelado!', '#9BE8FF'); }
+        else { const y0 = o.sp.y; o.y0 = y0; s.tweens.add({ targets: o.sp, y: y0 - 40, duration: 450, ease: 'Sine.out' }); o.sp.setTint(0xD2C4FF); rot(o.sp.x, y0 - 150, '¡Sin gravedad!', '#D2C4FF'); }
+        AT09.set(e.uid, { lista, motivo: e.motivo, fila: e.fila, col: e.col }); return; }
+      if (e.tipo === 'aturde_fin') { const a = AT09.get(e.uid); AT09.delete(e.uid); if (!a) return;
+        for (const x of a.lista) if (x.scene) x.destroy();
+        if (a.motivo === 'hielo' && s.anims.exists('efecto_hielo_romper')) { const fx = s.add.sprite(cxC(a.col), sueloF(a.fila), 'efecto_hielo_romper').setOrigin(0.5, 1).setDisplaySize(Q.ancho, Q.alto).setDepth(830); fx.play('efecto_hielo_romper'); fx.once('animationcomplete', () => fx.destroy()); }
+        if (o && o.sp.scene) { o.sp.clearTint(); if (a.motivo !== 'hielo' && o.y0 !== undefined) s.tweens.add({ targets: o.sp, y: o.y0, duration: 300, ease: 'Bounce.out' }); } return; }
+      if (e.tipo === 'congela_aviso') { const c = s.add.circle(cxC(e.col), sueloF(e.fila) - Q.alto / 2, 62, 0x9BE8FF, 0.35).setStrokeStyle(4, 0xFFFFFF, 0.9).setDepth(860);
+        s.tweens.add({ targets: c, alpha: 0.1, duration: 220, yoyo: true, repeat: Math.max(1, Math.round((e.aviso || 1.5) * 1000 / 440) - 1), onComplete: () => c.destroy() }); return; }
+      if (e.tipo === 'refleja') { if (o) rot(o.sp.x, o.sp.y - 150, '¡Rebota!', '#BFF4FF'); const m = e.objetivo && sprites.get(e.objetivo);
+        if (o && m) { const l = s.add.line(0, 0, o.sp.x, o.sp.y - 70, m.sp.x, m.sp.y - 60, 0xBFF4FF, 0.9).setOrigin(0, 0).setLineWidth(5).setDepth(860); s.tweens.add({ targets: l, alpha: 0, duration: 400, onComplete: () => l.destroy() }); } return; }
+      if (e.tipo === 'sumerge') { if (o) rot(o.sp.x, o.sp.y - 200, '¡Se sumerge!', '#9BE8FF'); return; }
+      if (e.tipo === 'sumergida') { if (o) s.tweens.add({ targets: o.sp, alpha: 0.12, duration: 250 }); return; }
+      if (e.tipo === 'emerge_fila') { if (o) { o.sp.setAlpha(1); s.cameras.main.shake(220, 0.006); } return; }
+      if (e.tipo === 'gravedad') { for (const f of e.filas || []) fila(f, 0xB79CFF, 0.35, 900); aviso(s, '¡Sin gravedad!', '#D2C4FF', 1000); return; }
+      if (e.tipo === 'teletransporte' && o) anim(o, 'teletransporte');
+      if (e.tipo === 'teletransporte' && s.anims.exists('efecto_teletransporte')) { for (const x of [e.de, e.a]) { const f = s.add.sprite(xPx(x), yPies(e.fila), 'efecto_teletransporte').setOrigin(0.5, 1).setDepth(860); f.play('efecto_teletransporte'); f.once('animationcomplete', () => f.destroy()); } return; }
+      if (e.tipo === 'teletransporte') { for (const x of [e.de, e.a]) { const c = s.add.circle(xPx(x), yPies(e.fila) - 60, 40, 0xFF6A6A, 0.6).setDepth(860); s.tweens.add({ targets: c, scale: 1.8, alpha: 0, duration: 400, onComplete: () => c.destroy() }); } return; }
+      if (e.tipo === 'laser_aviso' && s.anims.exists('efecto_laser_aviso')) { const r = s.add.sprite(Q.x + Q.ancho * CF.COLUMNAS / 2, sueloF(e.fila), 'efecto_laser_aviso').setOrigin(0.5, 1).setDepth(1.45).setDisplaySize(Q.ancho * CF.COLUMNAS, Q.alto); r.play({ key: 'efecto_laser_aviso', repeat: -1 });
+        s.time.delayedCall((e.aviso || 1.8) * 1000, () => r.destroy()); aviso(s, '¡Láser en un carril!', '#FF5A5A', 900); return; }
+      if (e.tipo === 'laser_aviso') { const r = s.add.rectangle(Q.x, Q.y + e.fila * Q.alto, Q.ancho * CF.COLUMNAS, Q.alto, 0xFF2040, 0.28).setOrigin(0, 0).setDepth(1.45);
+        s.tweens.add({ targets: r, alpha: 0.05, duration: 200, yoyo: true, repeat: Math.max(1, Math.round((e.aviso || 1.8) * 1000 / 400) - 1), onComplete: () => r.destroy() }); aviso(s, '¡Láser en un carril!', '#FF5A5A', 900); return; }
+      if (e.tipo === 'laser' && s.anims.exists('efecto_laser_haz')) { if (o) anim(o, 'laser'); const r = s.add.sprite(Q.x + Q.ancho * CF.COLUMNAS / 2, sueloF(e.fila), 'efecto_laser_haz').setOrigin(0.5, 1).setDepth(870).setDisplaySize(Q.ancho * CF.COLUMNAS, Q.alto); r.play('efecto_laser_haz'); r.once('animationcomplete', () => r.destroy());
+        s.cameras.main.shake(300, 0.01); if (op.vibrar) op.vibrar(80); return; }
+      if (e.tipo === 'laser') { const y = Q.y + (e.fila + 0.5) * Q.alto, r = s.add.rectangle(Q.x - 60, y, Q.ancho * CF.COLUMNAS + 200, 46, 0xFFE0E6, 0.95).setOrigin(0, 0.5).setDepth(870), r2 = s.add.rectangle(Q.x - 60, y, Q.ancho * CF.COLUMNAS + 200, 110, 0xFF2040, 0.5).setOrigin(0, 0.5).setDepth(869);
+        s.tweens.add({ targets: [r, r2], scaleY: 0.1, alpha: 0, duration: 500, onComplete: () => { r.destroy(); r2.destroy(); } }); s.cameras.main.shake(300, 0.01); if (op.vibrar) op.vibrar(80); return; }
+      if (e.tipo === 'fase') { aviso(s, e.fase >= 3 ? '¡Última fase!' : '¡Fase ' + e.fase + '!', col('interfaz', 'peligro', '#E5384A'), 1600); s.cameras.main.shake(350, 0.01);
+        if (o && !s.anims.exists(o.base + '_escudo')) { const b = s.add.circle(o.sp.x, o.sp.y - 160, 230, 0x7FE0FF, 0.25).setStrokeStyle(6, 0xBFF4FF, 0.8).setDepth(o.sp.depth + 1); s.tweens.add({ targets: b, alpha: 0.1, duration: 500, yoyo: true, repeat: Math.max(0, Math.round((e.escudo || 6) - 1)), onComplete: () => b.destroy() }); } return; }
+      if (e.tipo === 'devora') { s.cameras.main.shake(260, 0.008); rot(cxC(e.col), sueloF(e.fila) - 150, '¡Ñam!', '#E0A0FF'); return; }
+      const fxC = (k, f, c, w, h, bucle) => { if (!s.anims.exists(k)) return null; const sp = s.add.sprite(cxC(c), sueloF(f), k).setOrigin(0.5, 1).setDepth(bucle ? 4 : 886); if (w) sp.setDisplaySize(w, h); sp.play(bucle ? { key: k, repeat: -1 } : k); if (!bucle) sp.once('animationcomplete', () => sp.destroy()); return sp; };
+      if (e.tipo === 'meteoro_aviso') { s._meteo = s._meteo || {}; const k = e.fila + ':' + e.col; if (s._meteo[k]) s._meteo[k].destroy();
+        s._meteo[k] = fxC('efecto_meteorito_aviso', e.fila, e.col, Q.ancho, Q.alto, true) || s.add.ellipse(cxC(e.col), sueloF(e.fila) - Q.alto * 0.35, Q.ancho * 0.9, Q.alto * 0.55, 0xFF8A3A, 0.35).setStrokeStyle(5, 0xFFB46A, 1).setDepth(4); return; }
+      if (e.tipo === 'meteoro') { const k = e.fila + ':' + e.col; if (s._meteo && s._meteo[k]) { s._meteo[k].destroy(); delete s._meteo[k]; }
+        const cae = fxC('efecto_meteorito_caida', e.fila, e.col, 0, 0, false); if (cae) cae.setScale(Math.max(1, Q.alto * 3 / 390));
+        s.time.delayedCall(cae ? 5 / 12 * 1000 : 0, () => { fxC('efecto_crater_aparecer', e.fila, e.col, Q.ancho, Q.alto, false); s.cameras.main.shake(160, 0.006); }); return; }
+      if (e.tipo === 'hab_escudo') { if (!o || !s.anims.exists('efecto_campo_fuerza')) return; const f = s.add.sprite(o.sp.x, o.sp.y - Q.alto * 0.5, 'efecto_campo_fuerza').setOrigin(0.5, 0.5).setDepth(o.sp.depth + 1).setDisplaySize(Q.ancho * 3, Q.alto * 3).setAlpha(0.85);   // Astro: «Campo de fuerza» 3×3
+        f.play({ key: 'efecto_campo_fuerza', repeat: -1 }); s.time.delayedCall((e.duracion || 5) * 1000, () => s.tweens.add({ targets: f, alpha: 0, duration: 300, onComplete: () => f.destroy() })); return; }
+      if (e.tipo === 'casilla_comida') { s._comidas = s._comidas || {}; const k = e.fila + ':' + e.col; if (s._comidas[k]) s._comidas[k].destroy();
+        const cx = cxC(e.col), cy = sueloF(e.fila) - Q.alto * 0.45, gr = s.add.container(cx, cy).setDepth(6);
+        gr.add(s.add.ellipse(0, 0, Q.ancho * 0.86, Q.alto * 0.62, 0x1A0A0A, 0.92)); gr.add(s.add.ellipse(0, -Q.alto * 0.05, Q.ancho * 0.62, Q.alto * 0.38, 0x000000, 1));
+        gr.add(s.add.ellipse(0, 0, Q.ancho * 0.9, Q.alto * 0.66).setStrokeStyle(5, 0x6B4A2A, 1)); gr.setScale(0.2); s.tweens.add({ targets: gr, scale: 1, duration: 260, ease: 'Back.Out' }); s._comidas[k] = gr; return; }
+      if (e.tipo === 'casilla_libre') { const k = e.fila + ':' + e.col, gr = s._comidas && s._comidas[k]; if (gr) { delete s._comidas[k]; s.tweens.add({ targets: gr, alpha: 0, scale: 0.3, duration: 400, onComplete: () => gr.destroy() }); } return; }
+      if (e.tipo === 'tractor') { const m = sprites.get(e.objetivo), cx = cxC(e.col), top = Q.y - 20, bot = sueloF(e.fila);
+        const haz = s.add.rectangle(cx, (top + bot) / 2, Q.ancho * 0.7, bot - top, 0x7CFFEA, 0.28).setDepth(850); s.tweens.add({ targets: haz, alpha: 0.12, yoyo: true, repeat: -1, duration: 220 });
+        if (m) s.tweens.add({ targets: m, y: m.y - 50, duration: 400, yoyo: true, hold: (e.duracion || 3) * 1000 - 800 });
+        s.time.delayedCall((e.duracion || 3) * 1000, () => haz.destroy()); rot(cx, bot - 170, '¡Rayo tractor!', '#7CFFEA'); return; }
+    }
     function eventos08(s, e) {
       const o = e.uid !== undefined ? sprites.get(e.uid) : null, cx = c => Q.x + (c + 0.5) * Q.ancho, suelo = f => Q.y + (f + 1) * Q.alto;
       const rotulo = (sp, txt, color) => { if (!sp) return; const t = s.add.text(sp.x, sp.y - 150, txt, { fontFamily: FUENTE, fontStyle: 'bold', fontSize: '26px', color, stroke: '#1A0A2A', strokeThickness: 6 }).setOrigin(0.5).setDepth(880); s.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() }); };
@@ -434,6 +539,12 @@
         if ((CLIMA.visual || {}).electrica && s.anims.exists('efecto_tormenta_aviso')) {   // 0.8 · tormenta eléctrica de Camachin
           const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_tormenta_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_tormenta_aviso', repeat: -1 });
           CAPA.marcas.set(k, [a]);
+        } else if ((CLIMA.visual || {}).alarma && s.anims.exists('efecto_torreta_aviso')) {   // 0.9 · torretas de la nave (Camachin)
+          const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_torreta_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_torreta_aviso', repeat: -1 });
+          CAPA.marcas.set(k, [a]);
+        } else if ((CLIMA.visual || {}).meteoroLuna && s.anims.exists('efecto_meteorito_aviso')) {   // 0.9 · lluvia de meteoritos de la Luna (Camachin)
+          const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_meteorito_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_meteorito_aviso', repeat: -1 });
+          CAPA.marcas.set(k, [a]);
         } else if ((CLIMA.visual || {}).meteoros && s.anims.exists('efecto_erupcion_aviso')) {   // 0.7 · erupción de Camachin: aviso en bucle sobre la casilla
           const a = s.add.sprite(cx, Q.y + (e.fila + 1) * Q.alto, 'efecto_erupcion_aviso').setOrigin(0.5, 1).setDepth(4).setDisplaySize(Q.ancho, Q.alto); a.play({ key: 'efecto_erupcion_aviso', repeat: -1 });
           CAPA.marcas.set(k, [a]);
@@ -454,6 +565,17 @@
         if ((CLIMA.visual || {}).electrica && s.anims.exists('efecto_tormenta_descarga')) {   // 0.8 · descarga de Camachin (160×640, pies abajo)
           const r = s.add.sprite(x, y + 10, 'efecto_tormenta_descarga').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, (y + 40) / 640)); r.play('efecto_tormenta_descarga'); r.once('animationcomplete', () => r.destroy());
           relampago(s, 0.45); s.cameras.main.shake(140, 0.004); if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40);
+          return;
+        }
+        if ((CLIMA.visual || {}).alarma && s.anims.exists('efecto_torreta_impacto')) {   // 0.9 · disparo de torreta (impacto en el f1)
+          const r = s.add.sprite(x, Q.y + (e.fila + 1) * Q.alto, 'efecto_torreta_impacto').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, Q.alto * 3 / 390)); r.play('efecto_torreta_impacto'); r.once('animationcomplete', () => r.destroy());
+          s.cameras.main.shake(140, 0.005); if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(30);
+          return;
+        }
+        if ((CLIMA.visual || {}).meteoroLuna && s.anims.exists('efecto_meteorito_caida')) {   // 0.9 · meteorito lunar (impacto en el f5) + cráter
+          const r = s.add.sprite(x, Q.y + (e.fila + 1) * Q.alto, 'efecto_meteorito_caida').setOrigin(0.5, 1).setDepth(886).setScale(Math.max(1, Q.alto * 3 / 390)); r.play('efecto_meteorito_caida'); r.once('animationcomplete', () => r.destroy());
+          s.time.delayedCall(5 / 12 * 1000, () => { if (s.anims.exists('efecto_crater_aparecer')) { const im = s.add.sprite(x, Q.y + (e.fila + 1) * Q.alto, 'efecto_crater_aparecer').setOrigin(0.5, 1).setDepth(887).setDisplaySize(Q.ancho, Q.alto); im.play('efecto_crater_aparecer'); im.once('animationcomplete', () => im.destroy()); }
+            relampago(s, 0.25); s.cameras.main.shake(180, 0.006); if (g.MVASonido) g.MVASonido.efecto('habilidad'); if (op.vibrar) op.vibrar(40); });
           return;
         }
         if ((CLIMA.visual || {}).meteoros && s.anims.exists('efecto_erupcion_meteorito')) {   // 0.7 · meteorito de Camachin (daño en el fotograma 5) e impacto
@@ -847,9 +969,10 @@
       else if (e.tipo === 'cura') { const o = sprites.get(e.uid); if (o && s.time.now - (o.tCura || 0) > 900) { o.tCura = s.time.now; efecto05(s, 'efecto_cura_zona', o.sp.x, o.sp.y, o.sp.depth + 1); } }
       else if (e.tipo === 'pega') { const o = sprites.get(e.uid); if (o) efecto05(s, 'efecto_chicle_charco', o.sp.x, o.sp.y, o.sp.depth - 1); if (o) { o.sp.setTint(0xFF8AD8); s.time.delayedCall(900, () => { if (o.sp.scene) { if (o.tinte) o.sp.setTint(o.tinte); else o.sp.clearTint(); } }); } }
       else if (e.tipo === 'charco') { const r = s.add.rectangle(Q.x, Q.y + e.fila * Q.alto + Q.alto * 0.55, Q.ancho * CF.COLUMNAS, Q.alto * 0.4, 0xFF8AD8, 0.25).setOrigin(0, 0).setDepth(1.3); s.tweens.add({ targets: r, alpha: 0, delay: 1500, duration: 800, onComplete: () => r.destroy() }); }
-      else if (e.tipo === 'cura_alien') { const o = sprites.get(e.uid); if (o) { const c = s.add.circle(o.sp.x, o.sp.y - 60, 34, 0x7CFF4F, 0.45).setDepth(850); s.tweens.add({ targets: c, alpha: 0, y: c.y - 30, duration: 500, onComplete: () => c.destroy() }); } }
+      else if (e.tipo === 'cura_alien') { const o = sprites.get(e.uid); if (o && s.anims.exists('efecto_reparar')) { const fx = s.add.sprite(o.sp.x, o.sp.y, 'efecto_reparar').setOrigin(0.5, 1).setDepth(850); fx.play('efecto_reparar'); fx.once('animationcomplete', () => fx.destroy()); } else if (o) { const c = s.add.circle(o.sp.x, o.sp.y - 60, 34, 0x7CFF4F, 0.45).setDepth(850); s.tweens.add({ targets: c, alpha: 0, y: c.y - 30, duration: 500, onComplete: () => c.destroy() }); } }
       else if (e.tipo === 'rayo_aviso' || e.tipo === 'rayo' || e.tipo === 'rayo_fin' || e.tipo === 'rayo_carga' || e.tipo === 'esquiva' || e.tipo === 'clima_vuelve') eventoClima(s, e);
       else if (e.tipo === 'rayo_arco') { if (CLIMA) eventoClima(s, e); }
+      else if (EV09.includes(e.tipo)) eventos09(s, e);   // 0.9
       else if (['clima_cambia', 'pone_huevo', 'invoca_clima', 'rayo_titan', 'abdomen', 'rearma', 'rearmado', 'marca', 'marca_fin', 'escudo_frontal', 'lanza', 'coche', 'hab_iman', 'inmune'].includes(e.tipo)) eventos08(s, e);
       else if (e.tipo === 'renace_cae' || e.tipo === 'renace') { const o = sprites.get(e.uid); if (!o) return;
         if (e.tipo === 'renace_cae') { if (s.anims.exists(o.base + '_muerte')) { o.sp.play({ key: o.base + '_muerte', repeat: 0 }); o.ocupado = true; } s.tweens.add({ targets: o.sp, alpha: 0.35, duration: 500 }); }
@@ -863,10 +986,14 @@
     function sincronizar(s) {
       for (const a of B.aliens) {
         const o = sprites.get(a.uid); if (!o) continue;
+        if (o.bob) { o.sp.y += o.bob; o.bob = 0; }   // 0.9 · andar por código (Titán Tormenta sin «andar»): se quita el bote del fotograma anterior
         const yObj = yPies(a.fila); o.sp.x = xPx(a.x); o.sp.y = Math.abs(o.sp.y - yObj) < 2 ? yObj : o.sp.y + (yObj - o.sp.y) * 0.2; if (o.sombra) { o.sombra.x = o.sp.x; o.sombra.y = o.sp.y; } if (o.tipoIcono && o.tipoIcono.seguir) o.tipoIcono.seguir();
         if (VIS !== undefined || o.alfa) { const oculto = VIS !== undefined && B.climaActivo() && a.x > VIS && !a.comiendo && !a.dispara && !(B.enClaro && B.enClaro(a.fila, a.x)); o.sp.setAlpha((oculto ? 0.38 : 1) * (o.alfa || 1)); o.enNiebla = oculto; }
         const quiere = B.estado !== 'jugando' ? 'reposo' : a.abiertoT > 0 ? 'abdomen_abierto' : a.escudoFrontalT > 0 ? 'escudo' : a.comiendo ? 'ataque' : 'andar';   // 0.8 · Reina con el abdomen abierto, Mecha con el escudo   // «andar» también es el vuelo estacionario; al acabar, reposo
         if (o.estado !== quiere) { o.estado = quiere; if (!o.ocupado) volverABase(o); }
+        if (o.andarCodigo === undefined) o.andarCodigo = !!(s.anims && !s.anims.exists(o.base + '_andar') && s.anims.exists(o.base + '_reposo') && (CF.ALIENS[a.clase] || {}).vel > 0);
+        if (o.andarCodigo && quiere === 'andar' && !o.ocupado && a.vel > 0) { const fase = s.time.now / 1000 * 2.2 * Math.PI; o.bob = Math.abs(Math.sin(fase)) * 12; o.sp.y -= o.bob; o.sp.angle = Math.sin(fase) * 3; }
+        else if (o.andarCodigo && o.sp.angle) o.sp.angle = 0;
       }
       const ahora = s.time.now;
       for (const m of B.monster) {   // Monster mordido: animación «golpe» (como mucho cada 0,7 s)

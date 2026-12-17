@@ -1,0 +1,169 @@
+{
+ "frames": {
+  "efecto_crater_aparecer_00": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_crater_aparecer_01": {
+   "frame": {
+    "x": 152,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_crater_aparecer_02": {
+   "frame": {
+    "x": 304,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_crater_aparecer_03": {
+   "frame": {
+    "x": 456,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_crater_aparecer_04": {
+   "frame": {
+    "x": 608,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  },
+  "efecto_crater_aparecer_05": {
+   "frame": {
+    "x": 760,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 150,
+    "h": 130
+   },
+   "sourceSize": {
+    "w": 150,
+    "h": 130
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 1.0
+   },
+   "duration": 83
+  }
+ },
+ "meta": {
+  "app": "Monster vs Aliens · Camachin (PIL)",
+  "version": "1.0",
+  "image": "efecto_crater_aparecer.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 910,
+   "h": 130
+  },
+  "scale": "1",
+  "fps": 12,
+  "loop": false,
+  "ancla": "pivot (0.5, 1.0)",
+  "fotograma_evento": 1
+ }
+}

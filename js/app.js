@@ -93,7 +93,7 @@
   function pintar(arg) {
     for (const f of limpiezas) try { f(); } catch (_) { } limpiezas = [];
     const m = $('#pantalla'); m.innerHTML = ''; m.className = 'pantalla-' + pantalla;
-    ({ splash, inicio, mundos, mapa, mazo, coleccion, sobres, objetos, nucleos, inventario, comparador, pase, ajustes, info, acerca, misiones, diario, logros, modos, torre })[pantalla](m, arg);
+    ({ splash, inicio, mundos, mapa, mazo, coleccion, sobres, objetos, nucleos, inventario, comparador, pase, ajustes, info, acerca, misiones, diario, logros, modos, torre, final })[pantalla](m, arg);
     if (g.MVASonido && perfil) { g.MVASonido.volumenes(perfil.ajustes.musica, perfil.ajustes.sonido); if (pantalla !== 'splash') g.MVASonido.tocarMusica('menu'); }
     m.classList.toggle('con-lienzo', !!m.querySelector(':scope > .lienzo'));
     m.scrollTop = 0;
@@ -543,6 +543,8 @@
     else L.clic('boton_reintentar', () => capa.cerrar('repetir'), 'res-repetir');
     const v = await capa.promesa;
     salirBatalla();
+    // 0.9 · al vencer por primera vez al jefe final (nivel 110): pantalla final con créditos; luego se sigue jugando libremente
+    if (gano && N && N.final && perfil.final && !perfil.final.visto) { perfil.final = { visto: true, fecha: Date.now() }; await guardar(); pantalla = 'final'; historial = ['inicio']; return pintar({ primeraVez: true }); }
     if (v === 'repetir') return empezarBatalla(nivelActual);
     if (v === 'siguiente') { nivelActual = r.siguiente; nivelElegido = r.siguiente; mazoTemp = null; pantalla = 'mazo'; historial = ['inicio', 'mundos', 'mapa']; return pintar(r.siguiente); }
     pantalla = 'mapa'; historial = ['inicio', 'mundos']; pintar();
@@ -1165,7 +1167,29 @@
     L.clic('btn-cargar', cargarPartidaArchivo, 'btn-cargar');
     L.texto('boton_creditos_texto', 'Acerca de').clic('boton_creditos', () => ir('acerca'), 'btn-acerca');
     L.texto('boton_ayuda_texto', 'Ayuda').clic('boton_ayuda', () => ir('info'), 'btn-info');
-    L.texto('version', 'Versión ' + (v.versionName || '') + ' (' + (v.versionCode || '') + ') · kk digital studio');
+    L.texto('version', firmaVersion()); if (L.el('version')) { L.el('version').id = 'ajustes-firma'; L.el('version').title = 'versionCode ' + (v.versionCode || ''); }
+  }
+  // Norma de KK Digital Studio (kk-comun/normas/norma-version-en-ajustes.md): la firma con la versión sale de la constante de compilación (www/js/version.js ← build.gradle)
+  function firmaVersion() { return 'KK Digital Studio · v' + ((g.KK_VERSION || {}).versionName || '?'); }
+  g.MVA_firmaVersion = firmaVersion;
+
+  // ---------- 0.9 · final del juego: ilustración, mensaje y créditos; «Seguir jugando» vuelve al mapa de mundos (todo sigue abierto) ----------
+  function final(m, arg) {
+    const A9 = g.MVA_ARTE09 || {}, img = 'img/' + (A9.final || 'final/final_juego.jpg');
+    const creditos = el('div', { class: 'final-creditos', id: 'final-creditos' }, (C.CREDITOS || []).map(b => el('div', { class: 'final-bloque' }, el('h3', { text: b.titulo }), b.lineas.map(l => el('p', { text: l })))));
+    const nodo = el('div', { class: 'final-juego', id: 'pantalla-final' },
+      el('img', { class: 'final-ilustracion', src: img, alt: 'Los Monster celebran la victoria' }),
+      el('div', { class: 'final-velo' }),
+      el('div', { class: 'final-caja' },
+        el('h1', { class: 'final-titulo', text: '¡Has salvado el planeta!' }),
+        el('p', { class: 'final-texto', text: 'El Emperador Nodriza ha caído y la nave se aleja hecha chatarra. Los Monster vuelven a casa como héroes.' }),
+        el('div', { class: 'final-rodillo' }, creditos),
+        el('div', { class: 'final-botones' },
+          el('button', { class: 'btn principal', id: 'final-seguir', text: 'Seguir jugando', onclick: () => { pantalla = 'mundos'; historial = ['inicio']; pintar(); } }),
+          el('button', { class: 'btn', id: 'final-otra-vez', text: 'Ver créditos otra vez', onclick: () => { creditos.style.animation = 'none'; void creditos.offsetWidth; creditos.style.animation = ''; } }))),
+      A9.final && String(A9.final).includes('final_juego') && (A9.provisional || []).some(p => /ilustración final/.test(p)) ? el('p', { class: 'final-provisional', id: 'final-provisional', text: 'Ilustración provisional' }) : null);
+    if (arg && arg.primeraVez) nodo.classList.add('primera-vez');
+    m.append(nodo); if (g.MVASonido) g.MVASonido.efecto('victoria');
   }
 
 
@@ -1439,6 +1463,9 @@
       el('p', { id: 'ayuda-pantano-07', text: 'Más aliens del Pantano: Chupón (rápido, se cura al morder), Mosquitón (vuela bajo: se salta el primer Monster que encuentra) y Setóxico (lento; al morir deja un charco que hace atacar más lento a tus Monster, salvo a Musgón). Monster nuevos: Farolillo (su «Luz del claro» despeja la niebla y la ceniza en 3×3, ahí Brumoso no esquiva y los aliados afinan +15 %), Ranazo (Lengüetazo; con lluvia ataca un 20 % más rápido) y Musgón (tanque inmune al barro; Raíces inmoviliza una fila 2 s). Tienen 3 etapas (como los de la 0.5). Se consiguen al ganar por primera vez los niveles 53, 55 y 58, y después salen en sobres.' }),
       el('p', { id: 'ayuda-volcan', text: 'El Mundo 7, Las Calderas (niveles 61–70), trae la Lluvia de ceniza (tapa el fondo del campo, como la niebla) y la Erupción (caen meteoritos que se avisan en la casilla, como los rayos). Aliens: Magmito (deja fuego en la casilla que pisa y quema a los Monster que haya), Cenizo (escudo de ceniza que el agua rompe enseguida), Fumarolo (lento y con mucha vida; su cortina de humo impide apuntar a distancia a los aliens de su fila: ahí van bien los de área, los muros y el cuerpo a cuerpo) y el jefe Gólem de Magma, que al 50 % de vida se parte en 2 Magmitos grandes. Monster nuevos, con 3 etapas: Brasa (tanque de obsidiana inmune al fuego; Muro de obsidiana bloquea su fila 4 s, nivel 63), Geyserín (agua de área: apaga el fuego y su Chorro de vapor rompe de un golpe el escudo de Cenizo, nivel 66) y Salamandrín (fuego; inmune a las llamas y a la ceniza, y la primera vez que cae renace a los 2 s con media vida, nivel 68). Al vencer al Gólem ganas la habilidad global «' + C.HABILIDADES_GLOBALES.lluvia_lava.nombre + '».' }),
       el('p', { id: 'ayuda-chatarra', text: 'El Mundo 8, Chatarrópolis (niveles 71–80), trae el Apagón (solo se ve cerca de tus Monster y lo eléctrico pega más) y la Tormenta eléctrica (rayos avisados que saltan entre los aliens de metal). Aliens nuevos: Chatarrín (se rearma una vez al caer) y Dron Vigía (marca a un Monster para que reciba más daño). Jefe: Mecha Chatarrero (escudo frontal y lanza coches). Monster nuevo: Tuerca, eléctrico; su Imán quita escudos y repara.' }),
+      el('p', { id: 'ayuda-glaciar', text: 'El Mundo 9, Glaciar Prisma (niveles 81–90), trae la Ventisca (aliens más lentos, el fondo del campo tapado; el agua pega más y el fuego menos) y el Hielo (los aliens resbalan más rápido, el fuego pega más y de vez en cuando se congela una de tus defensas, avisada antes). Aliens: Escarchín (congela 2 s al Monster que tiene delante) y Cristalino (el primer disparo que recibe rebota contra quien lo lanzó; dispara cristales). Jefe: la Sierpe de Cristal, que se sumerge bajo el hielo y sale por otro carril. Monster nuevo: Copo (yeti de hielo), cuyo «Aliento helado» frena toda su fila.' }),
+      el('p', { id: 'ayuda-luna', text: 'El Mundo 10, La Luna (niveles 91–100), trae la Baja gravedad (aliens más rápidos; la tierra pega menos y lo eléctrico más) y la Lluvia de meteoritos (avisados; los Monster de tierra no reciben daño). Aliens: Selenita (salta por encima del primer Monster) y Meteorín (blindado; al caer deja un cráter que frena al Monster de esa casilla). Jefe: la Reina Lunar, que deja flotando sin poder atacar a los Monster de dos carriles. Monster nuevo: Craterín.' }),
+      el('p', { id: 'ayuda-nave', text: 'El Mundo 11, La Nave nodriza (niveles 101–110), es el último: Alarma roja (torretas láser avisadas; los eléctricos no reciben daño) y Apagón. Aliens: Soldado Nodriza (escudo de energía; se teletransporta un poco hacia delante) y Nanodrón (vuela y repara aliens). Jefe final: el Emperador Nodriza, que barre un carril con su láser y, al perder un tercio y dos tercios de vida, levanta un escudo y llama a su escolta. Al vencerlo verás el final y podrás seguir jugando todo. Monster nuevo: Astrín.' }),
       el('h2', { id: 'ayuda-modos', text: 'Modos de juego' }),
       el('p', { text: 'El botón «Modos» del menú abre los modos de juego. Permanentes: la Torre de los Aliens y el modo infinito (que también tiene su botón en el menú). Temporales: eventos de tiempo limitado. «Monster infinito» es el modo infinito con un jefe que cambia cada lunes (Reina Enjambre o Titán Tormenta): cada 5 oleadas sale el jefe, más fuerte cada vez. Se pierde igual: si un alien llega a la base. Paga lo mismo que el infinito y su récord va aparte.' }),
       el('h2', { id: 'ayuda-torre', text: 'La Torre de los Aliens' }),
@@ -1456,7 +1483,8 @@
     const estado = el('p', { id: 'estado-actualizacion', class: 'nota' });
     m.append(barra('Acerca de'), el('div', { class: 'texto-largo acerca' },
       el('h2', { text: 'Monster vs Aliens' }), el('p', { id: 'acerca-version', text: 'Versión ' + (v.versionName || '') + ' (' + (v.versionCode || '') + ')' }),
-      el('p', { id: 'acerca-estudio', class: 'estudio', text: 'kk digital studio' }),
+      el('p', { id: 'acerca-estudio', class: 'estudio', text: firmaVersion() }),
+      PR.nivelSuperado(perfil, C.ID_NIVEL_FINAL || 110) ? el('button', { class: 'btn', id: 'btn-ver-final', text: 'Ver el final otra vez', onclick: () => ir('final') }) : null,
       el('p', { text: 'Juego sin cuentas, sin anuncios y sin pagos. Datos solo en este dispositivo.' }),
       el('p', { class: 'nota', text: 'Arte: Camachin (kk digital studio). Fuentes Titan One y Fredoka (licencia OFL). Motor: Phaser 3 (licencia MIT).' }),
       el('p', { class: 'nota', id: 'acerca-audio', text: 'Música: Battle Theme A de cynicmusic (CC0). Efectos: Interface Sounds y Short music jingles de Kenney (CC0). Licencias en el proyecto (www/audio/LICENCIAS.md).' }),

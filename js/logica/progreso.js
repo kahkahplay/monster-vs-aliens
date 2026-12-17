@@ -28,7 +28,8 @@
       ajustes: { vibracion: true, musica: 80, sonido: 80 }, sobreGratis: 0,
       misiones: { diaria: {}, semanal: {} }, logros: {}, infinito: { oleadas: 0, puntos: 0 },
       objetos: { reanimar: 0, doble_recompensa: 0, muro_emergencia: 0, refuerzos: 0 }, globales: [], dificultad: 'normal',
-      nucleos: 0, tiendaNucleos: { dia: '', compras: {} }, codigos: {}, premium: false };
+      nucleos: 0, tiendaNucleos: { dia: '', compras: {} }, codigos: {}, premium: false,
+      final: { visto: false, fecha: 0 } };   // 0.9 · v7: pantalla final del juego (nivel 110)
   }
   // Fragmentos que «valen» los niveles ya subidos de un Monster (para no perderlos al fusionar dos en uno)
   function fragmentosInvertidos(c, id, m) {
@@ -98,6 +99,9 @@
       const n = desbloqueados(p).length; for (const l of c.LOGROS.filter(l => l.evento === 'desbloqueados')) g.KKLogros.poner(p.logros, c.LOGROS, l.id, n);
     }
     p.globales = p.globales.filter(id => globalDisponible(p, id)).slice(0, c.GLOBALES_MAX || 3);
+    // v6 → v7 (0.9): final del juego. Si ya se ganó el último nivel (no debería, pero por si acaso) cuenta como visto para no repetirlo
+    if (!p.final || typeof p.final !== 'object') p.final = { visto: !!(c.ID_NIVEL_FINAL && nivelSuperado(p, c.ID_NIVEL_FINAL)), fecha: 0 };
+    p.final.visto = !!p.final.visto; if (typeof p.final.fecha !== 'number') p.final.fecha = 0;
     p.version = c.VERSION_PERFIL;
     return p;
   }
